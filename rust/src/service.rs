@@ -10,7 +10,7 @@ use crate::domain::{
     RegisterRequest, UpdateMeRequest, UpdateUserRequest, UserListQuery, UserRole,
 };
 use crate::error::{AppError, AppResult};
-use crate::infra::{password_hash, password_verify};
+use crate::infra::{password_hash, password_needs_rehash, password_verify, password_verify_dummy};
 use crate::jwt::{random_token, sha256_hex};
 use crate::php;
 use crate::repo::{self, FieldValue, ListFilter, ListRow, ManageRow, NewUser, ProfileRow, UserRow};
@@ -170,11 +170,15 @@ pub async fn login(state: &AppState, req: LoginRequest, ctx: LoginContext) -> Ap
 }
 
 async fn login_inner(state: &AppState, req: LoginRequest) -> AppResult<TokenPair> {
-    let row = repo::find_active_by_email(&state.db, &req.email, req.affiliation.as_str())
-        .await?
-        .ok_or_else(AppError::invalid_credentials)?;
+    let Some(row) =
+        repo::find_active_by_email(&state.db, &req.email, req.affiliation.as_str()).await?
+    else {
+        // 계정 존재 여부가 응답 시간으로 드러나지 않도록 더미 검증을 거친다
+        password_verify_dummy(req.password).await?;
+        return Err(AppError::invalid_credentials());
+    };
     let user = User::from_row(row)?;
-    if !password_verify(req.password, user.password_hash.clone()).await? {
+    if !password_verify(req.password.clone(), user.password_hash.clone()).await? {
         return Err(AppError::invalid_credentials());
     }
     if !user.email_verified {
@@ -185,6 +189,12 @@ async fn login_inner(state: &AppState, req: LoginRequest) -> AppResult<TokenPair
         issue_pair(state, &state.db, user.id, user.affiliation, user.role),
         repo::update_last_login(&state.db, user.id, state.now()),
     )?;
+    // 예전 파라미터로 만든 해시면 평문을 아는 지금 새 파라미터로 재해시해 둔다
+    // (password_needs_rehash 방식 — 로그인할 때마다 점진적으로 전환된다)
+    if password_needs_rehash(&user.password_hash) {
+        let rehashed = password_hash(req.password).await?;
+        repo::update_password(&state.db, user.id, &rehashed, state.now()).await?;
+    }
     Ok(pair)
 }
 

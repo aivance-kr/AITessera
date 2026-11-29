@@ -9,7 +9,7 @@ PHP 구현(`src/`)과 **같은 요청 파라미터·응답 본문·상태코드�
 | HTTP | PSR-15 Relay + FastRoute | Axum 0.8 (+ tower-http) |
 | DB | PDO (prepared) | SQLx 0.8 MySQL (prepared, 커넥션 풀) |
 | JWT | lcobucci/jwt | jsonwebtoken (알고리즘 고정, HS256/RS256) |
-| 비밀번호 | `password_hash(ARGON2ID)` | argon2 (m=65536,t=4,p=1 — PHC 문자열 호환), bcrypt 검증 |
+| 비밀번호 | `password_hash(ARGON2ID, OPTIONS)` | argon2 (m=19456,t=2,p=1 — OWASP 최소 권장, PHC 문자열 호환), bcrypt 검증, 로그인 시 재해시 |
 | 레이트 리밋 | symfony sliding_window | 같은 알고리즘을 Redis Lua 로 원자 실행 |
 | 큐 | Redis LPUSH + `json_encode` | 같은 채널·같은 JSON 인코딩 (PHP 워커가 그대로 소비) |
 
@@ -133,7 +133,9 @@ PHP_URL=http://127.0.0.1:18305 RUST_URL=http://127.0.0.1:18306 REQUESTS=2000 CON
 | POST /api/v1/logs (Redis 큐) | 2,385 | 8.3ms | 14,607 | 1.1ms | 6.1x |
 | POST /api/v1/tokens (Argon2id) | 30 | 620ms | 49 | 335ms | 1.6x |
 
-- 로그인은 Argon2id(64MiB·4회)가 지배적이라 언어 차이가 작다. 해시 파라미터는 PHP 와 호환을 위해 그대로 두었다.
+- 로그인은 Argon2id(64MiB·4회)가 지배적이라 언어 차이가 작다(이 표는 파라미터 하향 전 측정값).
+- 2026-11-29(#112): 해시 파라미터를 OWASP 최소 권장치(19MiB·2회)로 낮췄다(PHP·Rust 동일). 예전 해시는 그대로 검증되고
+  로그인 성공 시 새 파라미터로 재해시된다. 없는 계정도 더미 해시를 검증해 응답 시간으로 계정 존재를 알 수 없게 했다.
 - `php -S` 는 연결마다 소켓을 닫아(keep-alive 없음) 불리하다. **교체 판단용 수치는 운영과 같은 Apache mod_php / php-fpm 으로 다시 측정할 것.**
 - `php -S` 상대로 대량 요청을 연속 실행하면 macOS 임시 포트가 TIME_WAIT 로 고갈될 수 있다(`apr_socket_connect(): Can't assign requested address`). 잠시 기다렸다 다시 실행한다.
 - 부하 테스트는 큐 메시지를 대량으로 적재하므로 개발용 Redis 대신 별도 인스턴스(`REDIS_PORT=16379` 등)를 쓰는 것을 권장한다.
@@ -158,7 +160,7 @@ Rust 쪽에서만 가능한 방식으로 손봤다. 로컬 측정(같은 MySQL·
 - **독립 조회 동시 실행(`tokio::join!`)** — 목록·건수 쿼리를 동시에 보내고, 토큰의 `aff` 클레임을 힌트로 운영자 확인과
   데이터 조회도 동시에 시작한다. 운영자 확인 결과(없음·비활성)를 먼저 판정하고, 힌트가 DB 소속과 다르면 버리고 다시 조회하므로
   응답은 순차 실행과 같다(읽기 전용이라 버린 조회에 부작용 없음). 로그인의 토큰 저장·최종 로그인 갱신도 동시에 보낸다.
-- **Argon2 동시 실행 수 = CPU 코어 수(세마포어)** — 폭주 시 blocking 풀 과다 스레드(각 64MiB)를 막아 처리량이 오히려 늘었다.
+- **Argon2 동시 실행 수 = CPU 코어 수(세마포어)** — 폭주 시 blocking 풀 과다 스레드(각 해시 메모리)를 막아 처리량이 오히려 늘었다.
 
 지연 영향은 작지만 요청 경로의 할당을 줄인 것: 응답을 `serde_json::Value` 트리 대신 `#[derive(Serialize)]` 뷰에서 바로 직렬화,
 `/health`·로그 접수 응답은 정적 바이트, JWT 는 필요한 클레임만 구조체로 역직렬화, 큐 메시지 PHP 정규화를 복제 없이 직렬화,

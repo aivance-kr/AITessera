@@ -233,10 +233,25 @@ fn now_f64() -> f64 {
 
 // ───────────────────────────── 비밀번호 해시 ─────────────────────────────
 //
-// Argon2id(m=64MiB) 는 CPU·메모리 집약 연산이라 blocking 풀에서 실행하되, 동시 해시 수를 CPU 코어 수로
-// 제한한다 — 로그인 폭주 시 blocking 풀이 스레드를 수백 개 띄워 64MiB 씩 동시에 잡는(메모리 폭증)
+// 파라미터는 OWASP 최소 권장치(m=19MiB, t=2, p=1) — PHP PasswordHasher::OPTIONS 와 같다.
+// 해시 문자열(PHC)에 파라미터가 들어 있으므로 예전(m=64MiB, t=4) 해시도 그대로 검증되고,
+// 로그인 성공 시 password_needs_rehash() 로 점진적으로 새 파라미터로 전환한다.
+//
+// Argon2id 는 CPU·메모리 집약 연산이라 blocking 풀에서 실행하되, 동시 해시 수를 CPU 코어 수로
+// 제한한다 — 로그인 폭주 시 blocking 풀이 스레드를 수백 개 띄워 해시 메모리를 동시에 잡는(메모리 폭증)
 // 상황을 막는다. 코어 수 이상 동시에 돌려도 처리량은 늘지 않으므로 지연·처리량 손해는 없다.
 // (작업 메모리 풀 재사용도 시험했으나 지연 개선 없이 상주 메모리만 늘어 채택하지 않았다)
+
+/// Argon2id 메모리 비용(KiB) = 19MiB
+const HASH_MEMORY_KIB: u32 = 19_456;
+/// Argon2id 반복 횟수
+const HASH_TIME_COST: u32 = 2;
+/// Argon2id 병렬도
+const HASH_THREADS: u32 = 1;
+
+/// 없는 계정 검증용 더미 해시(현재 파라미터, 임의 평문 — 절대 일치하지 않는다). PHP 와 같은 값.
+const DUMMY_HASH: &str =
+    "$argon2id$v=19$m=19456,t=2,p=1$RUNQVzNYU0cyVk0xSDFnUA$cFlDWPMWUGaybBhxYsfMLucC2KlpQgOZnZ0e48KKqGU";
 
 /// 동시 해시 수 상한 = CPU 코어 수
 static HASH_PERMITS: std::sync::LazyLock<tokio::sync::Semaphore> = std::sync::LazyLock::new(|| {
@@ -255,11 +270,11 @@ async fn run_hashing<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) 
         .map_err(|e| AppError::Internal(e.to_string()))
 }
 
-/// `password_hash($pw, PASSWORD_ARGON2ID)` — PHP 기본 파라미터(m=65536, t=4, p=1)와 동일한 PHC 문자열.
+/// `password_hash($pw, PASSWORD_ARGON2ID, PasswordHasher::OPTIONS)` 와 동일한 PHC 문자열.
 pub async fn password_hash(password: String) -> AppResult<String> {
     run_hashing(move || {
         use argon2::password_hash::{rand_core::OsRng, PasswordHasher, SaltString};
-        let params = argon2::Params::new(65_536, 4, 1, Some(32))
+        let params = argon2::Params::new(HASH_MEMORY_KIB, HASH_TIME_COST, HASH_THREADS, Some(32))
             .map_err(|e| AppError::Internal(e.to_string()))?;
         let hasher =
             argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
@@ -270,6 +285,27 @@ pub async fn password_hash(password: String) -> AppResult<String> {
             .map_err(|e| AppError::Internal(e.to_string()))
     })
     .await?
+}
+
+/// `password_needs_rehash($hash, PASSWORD_ARGON2ID, OPTIONS)` — 현재 알고리즘·파라미터와 다르면 true.
+/// bcrypt·argon2i·파싱 불가 해시도 true.
+pub fn password_needs_rehash(hash: &str) -> bool {
+    use argon2::password_hash::PasswordHash;
+    let Ok(parsed) = PasswordHash::new(hash) else {
+        return true;
+    };
+    if parsed.algorithm != argon2::Algorithm::Argon2id.ident() || parsed.version != Some(0x13) {
+        return true;
+    }
+    argon2::Params::try_from(&parsed).map_or(true, |p| {
+        p.m_cost() != HASH_MEMORY_KIB || p.t_cost() != HASH_TIME_COST || p.p_cost() != HASH_THREADS
+    })
+}
+
+/// 계정이 없을 때도 실제 검증과 같은 비용(시간·세마포어 점유)을 치르게 한다 —
+/// 응답 시간으로 계정 존재를 추측하는 사용자 열거를 막는다. 결과는 항상 false.
+pub async fn password_verify_dummy(password: String) -> AppResult<bool> {
+    password_verify(password, DUMMY_HASH.to_owned()).await
 }
 
 /// `password_verify()` — argon2id/argon2i(PHC) 및 bcrypt(`$2y$`) 해시 지원
@@ -307,7 +343,7 @@ mod tests {
     #[tokio::test]
     async fn password_hash_roundtrip() {
         let hash = password_hash("pw-한글".into()).await.unwrap();
-        assert!(hash.starts_with("$argon2id$v=19$m=65536,t=4,p=1$"));
+        assert!(hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"));
         assert!(password_verify("pw-한글".into(), hash.clone())
             .await
             .unwrap());
@@ -315,6 +351,40 @@ mod tests {
         assert!(!password_verify("x".into(), "$argon2id$broken".into())
             .await
             .unwrap());
+    }
+
+    /// PHP 기본(m=65536,t=4,p=1) 으로 만든 예전 해시 — 평문 "pw-한글"
+    async fn legacy_hash() -> String {
+        run_hashing(|| {
+            use argon2::password_hash::{rand_core::OsRng, PasswordHasher, SaltString};
+            let params = argon2::Params::new(65_536, 4, 1, Some(32)).unwrap();
+            argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+                .hash_password("pw-한글".as_bytes(), &SaltString::generate(&mut OsRng))
+                .unwrap()
+                .to_string()
+        })
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn legacy_hash_still_verifies_and_needs_rehash() {
+        let legacy = legacy_hash().await;
+        assert!(password_verify("pw-한글".into(), legacy.clone())
+            .await
+            .unwrap());
+        assert!(password_needs_rehash(&legacy));
+        assert!(password_needs_rehash(&bcrypt::hash("pw", 4).unwrap()));
+        assert!(password_needs_rehash("$argon2id$broken"));
+
+        let current = password_hash("pw-한글".into()).await.unwrap();
+        assert!(!password_needs_rehash(&current));
+    }
+
+    #[tokio::test]
+    async fn dummy_verify_never_matches() {
+        assert!(!password_verify_dummy("anything".into()).await.unwrap());
+        assert!(!password_needs_rehash(DUMMY_HASH));
     }
 
     #[test]

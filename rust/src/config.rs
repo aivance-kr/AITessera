@@ -29,6 +29,8 @@ impl JwtAlgorithm {
 pub struct Config {
     pub app_env: String,
     pub app_debug: bool,
+    /// 소개 페이지·sitemap 의 절대 URL 기준 (PHP `APP_BASE_URL` 과 같은 키)
+    pub app_base_url: String,
     pub db_host: String,
     pub db_port: u16,
     pub db_name: String,
@@ -106,6 +108,7 @@ impl Config {
         Ok(Self {
             app_env: env_str("APP_ENV", "production"),
             app_debug: env_bool("APP_DEBUG", false),
+            app_base_url: env_str("APP_BASE_URL", "http://localhost:9300/"),
             db_host: env_str("DB_HOST", "127.0.0.1"),
             db_port: env_int("DB_PORT", 3306) as u16,
             db_name: env_str("DB_NAME", "aitessera"),

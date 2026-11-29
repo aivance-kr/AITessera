@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AITessera — AIvance JWT 인증·인가 API</title>
+  <meta name="description" content="AITessera 는 AIvance 제품군을 위한 JWT 기반 인증·인가 REST API 입니다. Access/Refresh 토큰, 회원구분 기반 접근 제어, JWKS 공개키 배포를 제공합니다.">
+  <link rel="canonical" href="{{base_url}}/">
+  <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AITessera">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="AITessera — AIvance JWT 인증·인가 API">
+  <meta property="og:description" content="AIvance 제품군을 위한 JWT 기반 인증·인가 REST API. Access/Refresh 토큰, 역할 기반 접근 제어, JWKS 공개키 배포.">
+  <meta property="og:url" content="{{base_url}}/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="AITessera — AIvance JWT 인증·인가 API">
+  <meta name="twitter:description" content="AIvance 제품군을 위한 JWT 기반 인증·인가 REST API.">
+  <link rel="alternate" type="text/plain" href="{{base_url}}/llms.txt" title="llms.txt">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AIvance","url":"{{base_url}}/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"AITessera","url":"{{base_url}}/","inLanguage":"ko"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"AITessera","applicationCategory":"DeveloperApplication","applicationSubCategory":"Authentication API","operatingSystem":"Web","softwareVersion":"{{version}}","url":"{{base_url}}/","description":"AIvance 제품군을 위한 JWT 기반 인증·인가 REST API. Access/Refresh 토큰, 회원구분 기반 접근 제어, JWKS 공개키 배포를 제공한다.","publisher":{"@type":"Organization","name":"AIvance"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"AITessera 는 무엇인가요?","acceptedAnswer":{"@type":"Answer","text":"AITessera 는 AIvance 제품군을 위한 JWT 기반 인증·인가 REST API 입니다. 가입, 이메일 인증, 로그인, 토큰 갱신, 로그아웃, 회원 관리를 하나의 API 로 제공해 각 서비스가 인증을 직접 구현하지 않도록 합니다."}},{"@type":"Question","name":"어떤 토큰을 발급하나요?","acceptedAnswer":{"@type":"Answer","text":"수명이 짧은 Access 토큰(15분)과 수명이 긴 Refresh 토큰(14일)을 발급합니다. Refresh 토큰은 갱신할 때마다 회전하며 로그아웃 시 폐기됩니다. 서명 알고리즘은 HS256 또는 RS256 으로 고정해 alg:none 우회를 차단합니다."}},{"@type":"Question","name":"다른 서비스는 토큰을 어떻게 검증하나요?","acceptedAnswer":{"@type":"Answer","text":"RS256 으로 운영할 때 공개키를 JWKS(RFC 7517) 형식으로 /.well-known/jwks.json 에서 인증 없이 제공합니다. HS256 에서는 시크릿을 노출하지 않고 빈 키셋을 반환합니다."}},{"@type":"Question","name":"어떤 회원 구분을 지원하나요?","acceptedAnswer":{"@type":"Answer","text":"운영자, 대행사, 일반회원 세 가지 역할을 지원하며 JWT 의 role 클레임으로 접근을 제어합니다. 자가가입은 항상 일반회원으로 생성됩니다."}},{"@type":"Question","name":"API 문서는 어디서 볼 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"/api/docs 에서 Swagger 기반 API 문서를, /api/v1/openapi.json 에서 OpenAPI 스펙을 인증 없이 확인할 수 있습니다."}}]}</script>
+  <style>
+    :root {
+      --bg: #f7f8fb; --surface: #ffffff; --text: #151a28; --muted: #4b5568;
+      --line: #e1e5ee; --accent: #3b4cca; --accent-soft: #eceefc; --code-bg: #0f1424; --code-text: #d7def5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c1020; --surface: #141a30; --text: #e8ebf5; --muted: #9aa3bd;
+        --line: #252d4a; --accent: #8c9bff; --accent-soft: #1b2347; --code-bg: #080b17; --code-text: #d7def5;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text); line-height: 1.65;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    header.top {
+      position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+    }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+    .brand { font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+    .brand span { color: var(--accent); }
+    nav { display: flex; gap: 18px; font-size: 14px; overflow-x: auto; }
+    nav a { color: var(--muted); white-space: nowrap; }
+    nav a:hover { color: var(--text); text-decoration: none; }
+    .hero { padding: 72px 0 48px; }
+    .eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: 0.04em; }
+    h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.12; letter-spacing: -0.03em; margin: 12px 0 16px; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 680px; margin: 0 0 28px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 15px;
+      border: 1px solid var(--line); background: var(--surface); color: var(--text);
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn:hover { text-decoration: none; filter: brightness(1.06); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 40px; }
+    .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+    .stat b { display: block; font-size: 22px; letter-spacing: -0.02em; }
+    .stat span { font-size: 13px; color: var(--muted); }
+    section { padding: 48px 0; border-top: 1px solid var(--line); }
+    h2 { font-size: 28px; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .sub { color: var(--muted); margin: 0 0 28px; max-width: 720px; }
+    h3 { font-size: 17px; margin: 0 0 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 99px; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 15px; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: var(--accent-soft); font-size: 13px; color: var(--muted); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    .tbl { overflow-x: auto; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+    td code, p code, li code { background: var(--accent-soft); padding: 1px 6px; border-radius: 5px; }
+    pre {
+      background: var(--code-bg); color: var(--code-text); border-radius: 12px; padding: 18px 20px;
+      overflow-x: auto; font-size: 13.5px; line-height: 1.6; margin: 0;
+    }
+    .m { display: inline-block; min-width: 56px; font-weight: 700; font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+    .m.get { color: #146c44; } .m.post { color: #8a5410; } .m.patch { color: #6234b8; } .m.del { color: #b02a3a; }
+    @media (prefers-color-scheme: dark) { .m.get { color: #4cd48f; } .m.post { color: #f0b04a; } .m.patch { color: #b79aff; } .m.del { color: #ff7b8a; } }
+    .pipe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+    .pipe span { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
+    .pipe i { color: var(--muted); font-style: normal; }
+    ul.list { margin: 0; padding-left: 20px; color: var(--muted); }
+    ul.list li { margin: 4px 0; }
+    ul.list b { color: var(--text); }
+    .demo { margin-top: 28px; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+    .demo h3 { margin: 0 0 4px; }
+    .demo p { margin: 0; color: var(--muted); font-size: 14px; max-width: 420px; }
+    .demo dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 14px; }
+    .demo dt { color: var(--muted); }
+    .demo dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .demo .sp { flex: 1; }
+    .demo .btns { gap: 8px; }
+    footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+    @media (max-width: 560px) { .hero { padding-top: 44px; } nav { display: none; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/">AI<span>Tessera</span></a>
+      <nav>
+        <a href="#overview">개요</a>
+        <a href="#features">구현 내용</a>
+        <a href="#architecture">아키텍처</a>
+        <a href="#stack">적용 기술</a>
+        <a href="#api">API</a>
+        <a href="#perf">성능</a>
+        <a href="#ops">운영</a>
+        <a href="#faq">FAQ</a>
+        <a href="/api/docs">Swagger 문서</a>
+        <a href="/app/">테스트 웹</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <div class="hero">
+        <div class="eyebrow">AIvance Auth Service · v{{version}}</div>
+        <h1>Your key to trusted access.</h1>
+        <p class="lead">
+          AITessera 는 AIvance 제품군을 위한 <b>JWT 기반 인증·인가 API</b>입니다.
+          API 서버는 <b>Rust(Axum + SQLx)</b>로 다시 작성해 기존 PHP 구현과 같은 요청·응답 계약을 유지하면서 응답 속도를 크게 높였습니다.
+          고대 로마의 신원 확인 증표 <i>tessera</i> 에서 이름을 따, 하나의 계정으로 여러 서비스에
+          안전하게 접근하도록 돕습니다.
+        </p>
+        <div class="btns">
+          <a class="btn primary" href="/app/login?demo=1">테스트 웹 바로 접속</a>
+          <a class="btn" href="/api/docs">API 문서 (Swagger)</a>
+          <a class="btn" href="/api/v1/openapi.json">OpenAPI 스펙 (JSON)</a>
+          <a class="btn" href="/api/v1/jwks.json">JWKS 공개키</a>
+          <a class="btn" href="/health">헬스체크</a>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>Rust</b><span>Axum 0.8 · Tokio · SQLx</span></div>
+          <div class="stat"><b>16x</b><span>인증 API 평균 지연 단축 (PHP 대비)</span></div>
+          <div class="stat"><b>HS256 / RS256</b><span>알고리즘 고정 · JWKS 제공</span></div>
+          <div class="stat"><b>3 roles</b><span>운영자 · 대행사 · 일반회원</span></div>
+          <div class="stat"><b>5 services</b><span>다중 소속 계정 지원</span></div>
+        </div>
+        <div class="demo" id="demo">
+          <div>
+            <h3>테스트 웹으로 바로 체험하기</h3>
+            <p>로그인 · 내 정보 · 토큰 검증 · 운영자 회원 관리 화면을 실제 API 로 확인할 수 있는 데모 사이트입니다.</p>
+          </div>
+          <dl>
+            <dt>아이디</dt><dd>admin@aivance.test</dd>
+            <dt>비밀번호</dt><dd>password1234!</dd>
+            <dt>서비스</dt><dd>aivance (운영자)</dd>
+          </dl>
+          <span class="sp"></span>
+          <div class="btns">
+            <a class="btn primary" href="/app/login?demo=1">데모 계정으로 접속</a>
+            <a class="btn" href="/app/">테스트 웹 열기</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="overview">
+      <div class="wrap">
+        <h2>개요</h2>
+        <p class="sub">보호된 API 는 <code>Authorization: Bearer</code> 토큰이 필요합니다. 이 페이지와 아래 엔드포인트는 인증 없이 열람할 수 있습니다.</p>
+        <div class="grid">
+          <div class="card"><span class="tag">목적</span><h3>중앙 집중 인증·인가</h3><p>가입·이메일 인증·로그인·토큰 갱신·로그아웃·회원 관리를 하나의 API 로 제공해 각 서비스가 인증을 직접 구현하지 않도록 합니다.</p></div>
+          <div class="card"><span class="tag">원칙</span><h3>검증된 라이브러리 위임</h3><p>JWT·암호화 같은 보안 핵심은 직접 만들지 않고 <code>jsonwebtoken</code>·<code>argon2</code> 등 검증된 크레이트에 맡깁니다.</p></div>
+          <div class="card"><span class="tag">대상 서비스</span><h3>AIvance 제품군</h3><p>aicura · aicopia · aicreo · aivance · ailicet. 소속(서비스)별로 계정을 구분하며 이메일 중복은 소속 단위로 판단합니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>구현 내용</h2>
+        <p class="sub">현재 API 에 구현된 기능과 보안 설계입니다.</p>
+        <div class="grid">
+          <div class="card">
+            <span class="tag">인증</span><h3>Access / Refresh 토큰</h3>
+            <ul class="list">
+              <li>Access 토큰 <b>15분</b>, Refresh 토큰 <b>14일</b></li>
+              <li>Refresh 토큰 <b>회전(rotation)</b>과 폐기(로그아웃)</li>
+              <li>토큰 헤더에 <code>kid</code>(RFC 7638) 포함</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">보안</span><h3>JWT 검증 제약</h3>
+            <ul class="list">
+              <li>서명 알고리즘 <b>고정</b>(HS256 / RS256) → <code>alg:none</code> 우회 차단</li>
+              <li>서명 · <code>iat</code> · <code>nbf</code> · <code>exp</code> 를 함께 검증</li>
+              <li>만료는 <code>TOKEN_EXPIRED</code> 로 구분 응답</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">인가</span><h3>회원구분 기반 접근 제어</h3>
+            <ul class="list">
+              <li>운영자 / 대행사 / 일반회원 — JWT <code>role</code> 클레임</li>
+              <li>자가가입은 항상 일반회원</li>
+              <li>운영자 전용 엔드포인트는 핸들러 진입 시 RoleGuard 로 차단</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">계정</span><h3>가입 · 이메일 인증</h3>
+            <ul class="list">
+              <li>자가가입 후 이메일 인증 코드 확인 · 재발송</li>
+              <li>비밀번호 정책(최소 10자) · Argon2id 해시 (PHP 해시와 호환)</li>
+              <li>본인 조회·수정·탈퇴(<code>/me</code>)</li>
+              <li>운영자의 회원 목록·상세·수정 및 계정 생성</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">방어</span><h3>레이트 리밋</h3>
+            <ul class="list">
+              <li>Redis Lua 스크립트로 원자 실행하는 슬라이딩 윈도우 (1분)</li>
+              <li>로그인·가입·인증 등 민감 경로는 <b>엄격 정책</b></li>
+              <li>초과 시 <code>429</code> + <code>Retry-After</code></li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">연동</span><h3>JWKS 공개키 배포</h3>
+            <ul class="list">
+              <li>RS256 전환 시 공개키를 JWKS(RFC 7517)로 자동 제공</li>
+              <li>외부 서비스가 키를 내려받아 토큰 검증 · 키 회전 대응</li>
+              <li>HS256 에서는 시크릿을 노출하지 않고 빈 키셋 반환</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">비동기</span><h3>Redis 큐 &amp; 워커</h3>
+            <ul class="list">
+              <li>클라이언트 로그 수집(<code>POST /logs</code>) → 즉시 <code>202</code> 후 큐 적재</li>
+              <li>메일 발송 · 로그 처리는 PHP CLI 워커가 같은 큐를 소비</li>
+              <li>요청 사이클에서 무거운 작업을 분리</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">모니터링</span><h3>로그인 이상 탐지 · 리포트</h3>
+            <ul class="list">
+              <li>로그인 이벤트 스코어링(규칙 + Claude)</li>
+              <li>임계값 초과 시 쿨다운을 둔 실시간 알림 메일</li>
+              <li>일일 로그·보안 리포트를 AI 서술로 메일 발송 (AI 불가 시 통계 폴백)</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">문서</span><h3>OpenAPI 스펙 내장</h3>
+            <ul class="list">
+              <li>PHP 어트리뷰트로 만든 스펙 스냅샷을 Rust 바이너리에 내장</li>
+              <li>RapiDoc UI — 좌측 API 목록, Try-it-out, <code>bearerAuth</code> 지원</li>
+              <li>공통 <code>ErrorResponse</code> 스키마로 에러 규약 통일</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">웹</span><h3>테스트 웹 (<a href="/app/"><code>/app</code></a>)</h3>
+            <ul class="list">
+              <li>로그인 · 회원가입 · 이메일 인증 · 내 정보 수정</li>
+              <li>토큰 클레임 확인 · 서버/브라우저(JWKS) 검증 · 갱신</li>
+              <li>운영자 회원 목록 · 상세 · 수정 · 계정 생성</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="wrap">
+        <h2>아키텍처</h2>
+        <p class="sub">Apache 가 TLS 를 끝내고 요청을 Rust 서버(<code>127.0.0.1:8306</code>)로 프록시합니다. 미들웨어 순서와 응답 계약은 PHP 구현과 같습니다.</p>
+        <div class="pipe">
+          <span>ErrorHandler</span><i>→</i><span>TrailingSlash</span><i>→</i><span>Cors</span><i>→</i><span>RateLimit</span><i>→</i><span>JwtAuth</span><i>→</i><span>RoleGuard</span><i>→</i><span>RouteDispatch</span>
+        </div>
+<pre>Client → Apache (TLS · mod_proxy) → aitessera (Rust 바이너리, systemd)
+       → Axum Router + tower 미들웨어
+       → Handler   입력 검증 → 서비스 호출 → 표준 응답   (얇게 유지)
+       → Service   비즈니스 로직 · 트랜잭션
+       → Repo      SQLx prepared statement 전용 데이터 접근 (커넥션 풀)
+       → MySQL 8 · Redis (레이트 리밋 · 큐)
+
+PHP 와 같은 MySQL 스키마 · Redis 큐 · .env · JWT 키를 공유합니다.
+큐 워커 · 마이그레이션 · 운영 콘솔은 PHP CLI 가 그대로 담당합니다.</pre>
+        <div class="grid" style="margin-top:14px">
+          <div class="card"><h3>계층 분리</h3><p><code>http</code>(라우트·미들웨어) / <code>service</code> / <code>repo</code> / <code>domain</code>(DTO·enum·검증) / <code>jwt</code> / <code>infra</code> 모듈로 책임을 나눕니다. SQL 은 <code>repo</code> 에서만 실행합니다.</p></div>
+          <div class="card"><h3>PHP 와 응답 동등성</h3><p><code>{status, data, meta}</code> · <code>{status, code, message}</code> 규약과 에러 코드·메시지까지 PHP 와 같습니다. 87개 시나리오 동등성 검사 스크립트로 확인합니다.</p></div>
+          <div class="card"><h3>시간대 규약</h3><p>DB 는 UTC 로 저장하고, 애플리케이션·화면은 Asia/Seoul(KST)로 다룹니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="stack">
+      <div class="wrap">
+        <h2>적용 기술</h2>
+        <p class="sub">API 서버는 Cargo 로 관리하는 Rust 단일 바이너리이고, 워커·마이그레이션은 기존 PHP 도구를 사용합니다.</p>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>영역</th><th>채택</th><th>비고</th></tr></thead>
+            <tbody>
+              <tr><td>언어</td><td>Rust</td><td>릴리스 빌드 · LTO · 단일 바이너리</td></tr>
+              <tr><td>HTTP 서버</td><td><code>axum</code> 0.8 · <code>tokio</code></td><td>비동기 런타임 · <code>tower-http</code> 미들웨어</td></tr>
+              <tr><td>DB</td><td>MySQL 8 · <code>sqlx</code> 0.8</td><td>prepared statement · 커넥션 풀 · 마이그레이션 <code>phinx</code></td></tr>
+              <tr><td>캐시·큐</td><td>Redis · <code>redis</code> 크레이트</td><td>레이트 리밋(Lua) · 비동기 큐</td></tr>
+              <tr><td>JWT</td><td><code>jsonwebtoken</code> · <code>rsa</code></td><td>HS256 / RS256 · <code>alg</code> 고정 · JWKS</td></tr>
+              <tr><td>비밀번호</td><td><code>argon2</code> · <code>bcrypt</code></td><td>Argon2id (PHP PHC 문자열 호환)</td></tr>
+              <tr><td>직렬화</td><td><code>serde</code> · <code>serde_json</code></td><td>키 순서 보존 — PHP <code>json_encode</code> 와 같은 출력</td></tr>
+              <tr><td>환경변수</td><td><code>dotenvy</code></td><td>PHP 와 같은 <code>.env</code> 공유</td></tr>
+              <tr><td>API 문서</td><td>OpenAPI 3 + RapiDoc</td><td>스펙 스냅샷 내장 · <code>/api/docs</code></td></tr>
+              <tr><td>워커</td><td>PHP 8.4 CLI</td><td>메일 · 로그 큐 소비, 운영 콘솔</td></tr>
+              <tr><td>AI</td><td>Claude</td><td>로그 분류 · 이상 탐지 스코어링 · 리포트 서술</td></tr>
+              <tr><td>품질</td><td><code>cargo fmt</code> · <code>clippy</code> · <code>cargo test</code></td><td>PHP 측은 PHPStan level 8 · PHPUnit</td></tr>
+              <tr><td>운영</td><td>systemd · Apache <code>mod_proxy</code></td><td>GitHub Actions self-hosted runner · SSH 자동 배포</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="api">
+      <div class="wrap">
+        <h2>API 한눈에 보기</h2>
+        <p class="sub">전체 요청·응답 스키마와 Try-it-out 은 <a href="/api/docs">Swagger 문서</a>에서 확인하세요. 접두어는 <code>/api/v1</code> 입니다.</p>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>엔드포인트</th><th>설명</th><th>인증</th></tr></thead>
+            <tbody>
+              <tr><td><span class="m post">POST</span><code>/tokens</code></td><td>로그인 — Access·Refresh 토큰 발급</td><td>공개</td></tr>
+              <tr><td><span class="m post">POST</span><code>/tokens/refresh</code></td><td>토큰 갱신 (Refresh 회전)</td><td>공개</td></tr>
+              <tr><td><span class="m del">DELETE</span><code>/tokens</code></td><td>로그아웃 — Refresh 토큰 폐기</td><td>공개</td></tr>
+              <tr><td><span class="m post">POST</span><code>/users</code></td><td>회원가입</td><td>공개</td></tr>
+              <tr><td><span class="m post">POST</span><code>/users/verify</code></td><td>이메일 인증 확인 · <code>/users/verify/resend</code> 재발송</td><td>공개</td></tr>
+              <tr><td><span class="m post">POST</span><code>/logs</code></td><td>클라이언트 로그 수집 (큐 적재, 202)</td><td>공개</td></tr>
+              <tr><td><span class="m get">GET</span><code>/me</code></td><td>내 정보 조회</td><td>Bearer</td></tr>
+              <tr><td><span class="m patch">PATCH</span><code>/me</code></td><td>내 정보 수정</td><td>Bearer</td></tr>
+              <tr><td><span class="m del">DELETE</span><code>/me</code></td><td>회원 탈퇴</td><td>Bearer</td></tr>
+              <tr><td><span class="m post">POST</span><code>/operators</code></td><td>운영자·대행사·일반회원 계정 생성</td><td>Bearer · 운영자</td></tr>
+              <tr><td><span class="m get">GET</span><code>/users</code></td><td>회원 목록 · <code>/users/{id}</code> 상세</td><td>Bearer · 운영자</td></tr>
+              <tr><td><span class="m patch">PATCH</span><code>/users/{id}</code></td><td>회원 정보 수정</td><td>Bearer · 운영자</td></tr>
+              <tr><td><span class="m get">GET</span><code>/jwks.json</code></td><td>JWKS 공개키 (RS256)</td><td>공개</td></tr>
+              <tr><td><span class="m get">GET</span><code>/openapi.json</code></td><td>OpenAPI 스펙</td><td>공개</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub" style="margin-top:20px">로그인 예시</p>
+<pre>curl -X POST /api/v1/tokens \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"user@example.com","password":"********"}'
+
+# 이후 보호된 API 호출
+curl /api/v1/me -H 'Authorization: Bearer &lt;access_token&gt;'</pre>
+      </div>
+    </section>
+
+    <section id="perf">
+      <div class="wrap">
+        <h2>PHP → Rust 성능 비교</h2>
+        <p class="sub">운영 서버(6코어 / 16GB)에서 같은 DB · Redis 로 측정한 평균 지연입니다 (2026-11-27, 동시성 1).</p>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>시나리오</th><th>PHP</th><th>Rust</th><th>배수</th></tr></thead>
+            <tbody>
+              <tr><td><span class="m get">GET</span><code>/health</code></td><td>4.1ms</td><td>0.04ms</td><td>약 97x</td></tr>
+              <tr><td><span class="m post">POST</span><code>/api/v1/logs</code> (Redis 큐)</td><td>5.5ms</td><td>0.24ms</td><td>23x</td></tr>
+              <tr><td><span class="m get">GET</span><code>/api/v1/me</code> (JWT + 쿼리 1개)</td><td>7.0ms</td><td>0.43ms</td><td>16x</td></tr>
+              <tr><td><span class="m get">GET</span><code>/api/v1/users</code> (목록, 쿼리 2개)</td><td>6.9ms</td><td>0.90ms</td><td>7.7x</td></tr>
+              <tr><td><span class="m post">POST</span><code>/api/v1/tokens</code> (Argon2id 로그인)</td><td>235ms</td><td>185ms</td><td>1.3x</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub" style="margin-top:14px">로그인은 의도적으로 느린 Argon2id 해시 계산이 대부분이라 차이가 작습니다. <code>/health</code> 처리량은 동시성 50 에서 PHP 708 rps, Rust 78,471 rps 입니다.</p>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <h2>자주 묻는 질문</h2>
+        <div class="grid">
+          <div class="card"><h3>AITessera 는 무엇인가요?</h3><p>AITessera 는 AIvance 제품군을 위한 JWT 기반 인증·인가 REST API 입니다. 가입, 이메일 인증, 로그인, 토큰 갱신, 로그아웃, 회원 관리를 하나의 API 로 제공해 각 서비스가 인증을 직접 구현하지 않도록 합니다.</p></div>
+          <div class="card"><h3>어떤 토큰을 발급하나요?</h3><p>수명이 짧은 Access 토큰(15분)과 수명이 긴 Refresh 토큰(14일)을 발급합니다. Refresh 토큰은 갱신할 때마다 회전하며 로그아웃 시 폐기됩니다. 서명 알고리즘은 HS256 또는 RS256 으로 고정해 alg:none 우회를 차단합니다.</p></div>
+          <div class="card"><h3>다른 서비스는 토큰을 어떻게 검증하나요?</h3><p>RS256 으로 운영할 때 공개키를 JWKS(RFC 7517) 형식으로 /.well-known/jwks.json 에서 인증 없이 제공합니다. HS256 에서는 시크릿을 노출하지 않고 빈 키셋을 반환합니다.</p></div>
+          <div class="card"><h3>어떤 회원 구분을 지원하나요?</h3><p>운영자, 대행사, 일반회원 세 가지 역할을 지원하며 JWT 의 role 클레임으로 접근을 제어합니다. 자가가입은 항상 일반회원으로 생성됩니다.</p></div>
+          <div class="card"><h3>API 문서는 어디서 볼 수 있나요?</h3><p>/api/docs 에서 Swagger 기반 API 문서를, /api/v1/openapi.json 에서 OpenAPI 스펙을 인증 없이 확인할 수 있습니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ops">
+      <div class="wrap">
+        <h2>품질 · 운영</h2>
+        <div class="grid">
+          <div class="card"><span class="tag">검증</span><h3>로컬 우선 게이트</h3><p><code>pre-push</code> hook 이 푸시 전 정적 분석 · 테스트를 실행합니다. <code>main</code> 직접 푸시는 차단됩니다.</p></div>
+          <div class="card"><span class="tag">CI</span><h3>GitHub Actions</h3><p><code>dev → main</code> 배포 PR 에서 Rust(<code>fmt</code> · <code>clippy</code> · <code>test</code>)와 PHP 검사를 self-hosted runner 로 실행합니다.</p></div>
+          <div class="card"><span class="tag">CD</span><h3>SSH 자동 배포</h3><p><code>main</code> 머지 시 Rust 릴리스 빌드 → 마이그레이션 → <code>aitessera</code> systemd 서비스 재시작, Slack 으로 결과를 알립니다.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>AITessera v{{version}} · Your key to trusted access.</span>
+      <span><a href="/app/">테스트 웹</a> · <a href="/api/docs">API 문서</a> · <a href="/api/v1/openapi.json">OpenAPI</a> · <a href="/health">Health</a></span>
+    </div>
+  </footer>
+</body>
+</html>

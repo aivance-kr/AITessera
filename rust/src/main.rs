@@ -13,6 +13,7 @@ mod php;
 mod repo;
 mod response;
 mod service;
+mod site;
 mod state;
 
 use std::net::SocketAddr;
@@ -92,7 +93,9 @@ async fn main() -> anyhow::Result<()> {
 
     let jwt = jwt::JwtService::new(&config)?;
     let bind = config.bind_addr.clone();
+    let site = site::SitePages::new(&config.app_base_url);
     let state = Arc::new(AppState {
+        site,
         config,
         db,
         jwt,

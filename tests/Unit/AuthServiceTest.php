@@ -87,11 +87,15 @@ final class AuthServiceTest extends TestCase
         $users = $this->createMock(UserRepositoryInterface::class);
         $users->method('findActiveByEmail')->willReturn($this->userRow(['password_hash' => $legacy]));
         $users->expects(self::once())
-            ->method('updatePassword')
-            ->willReturnCallback(function (int $id, string $hash): void {
+            ->method('rehashPassword')
+            ->willReturnCallback(function (int $id, string $expected, string $hash) use ($legacy): bool {
                 self::assertSame(42, $id);
+                // 검증한 해시를 조건으로 넘겨야 동시 비밀번호 변경을 되돌리지 않는다.
+                self::assertSame($legacy, $expected);
                 self::assertStringStartsWith('$argon2id$v=19$m=19456,t=2,p=1$', $hash);
                 self::assertTrue(password_verify(self::PASSWORD, $hash));
+
+                return true;
             });
 
         $this->service($users, $this->createMock(RefreshTokenRepositoryInterface::class))
@@ -104,7 +108,7 @@ final class AuthServiceTest extends TestCase
 
         $users = $this->createMock(UserRepositoryInterface::class);
         $users->method('findActiveByEmail')->willReturn($this->userRow(['password_hash' => $current]));
-        $users->expects(self::never())->method('updatePassword');
+        $users->expects(self::never())->method('rehashPassword');
 
         $this->service($users, $this->createMock(RefreshTokenRepositoryInterface::class))
             ->login(new LoginRequest('user@aivance.test', self::PASSWORD, Affiliation::Aivance), $this->context());
@@ -114,7 +118,7 @@ final class AuthServiceTest extends TestCase
     {
         $users = $this->createMock(UserRepositoryInterface::class);
         $users->method('findActiveByEmail')->willReturn($this->userRow());
-        $users->expects(self::never())->method('updatePassword');
+        $users->expects(self::never())->method('rehashPassword');
 
         $this->expectException(InvalidCredentialsException::class);
 

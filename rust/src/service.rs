@@ -193,7 +193,15 @@ async fn login_inner(state: &AppState, req: LoginRequest) -> AppResult<TokenPair
     // (password_needs_rehash 방식 — 로그인할 때마다 점진적으로 전환된다)
     if password_needs_rehash(&user.password_hash) {
         let rehashed = password_hash(req.password).await?;
-        repo::update_password(&state.db, user.id, &rehashed, state.now()).await?;
+        // 검증한 해시를 조건으로 교체한다 — 그 사이 비밀번호가 바뀌었으면 건너뛴다
+        repo::rehash_password(
+            &state.db,
+            user.id,
+            &user.password_hash,
+            &rehashed,
+            state.now(),
+        )
+        .await?;
     }
     Ok(pair)
 }

@@ -257,6 +257,22 @@ final readonly class UserRepository implements UserRepositoryInterface
         ]);
     }
 
+    public function rehashPassword(int $id, string $expectedHash, string $newHash, DateTimeImmutable $at): bool
+    {
+        $stmt = $this->db->pdo()->prepare(
+            'UPDATE users SET password_hash = :new_hash, updated_at = :updated_at
+             WHERE id = :id AND password_hash = :expected_hash',
+        );
+        $stmt->execute([
+            'new_hash' => $newHash,
+            'updated_at' => $at->format('Y-m-d H:i:s'),
+            'id' => $id,
+            'expected_hash' => $expectedHash,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
     public function softDelete(int $id, DateTimeImmutable $at): void
     {
         // 소프트 삭제 + 비활성화(이슈 #39). 이후 모든 조회의 deleted_at IS NULL 필터에서 제외된다.

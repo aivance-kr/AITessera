@@ -72,7 +72,13 @@ final readonly class AuthService
             // 예전 파라미터로 만든 해시면 평문을 아는 지금 새 파라미터로 재해시해 둔다
             // (password_needs_rehash 방식 — 로그인할 때마다 점진적으로 전환된다).
             if ($this->hasher->needsRehash($user->passwordHash)) {
-                $this->users->updatePassword($user->id, $this->hasher->hash($request->password), $this->clock->now());
+                // 검증한 해시를 조건으로 교체한다 — 그 사이 비밀번호가 바뀌었으면 건너뛴다(옛 비밀번호 부활 방지).
+                $this->users->rehashPassword(
+                    $user->id,
+                    $user->passwordHash,
+                    $this->hasher->hash($request->password),
+                    $this->clock->now(),
+                );
             }
 
             $this->recordLoginEvent($request->email, $context, true);

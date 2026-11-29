@@ -11,6 +11,7 @@ use App\Domain\Security\LoginContext;
 use App\Exception\EmailNotVerifiedException;
 use App\Exception\InvalidCredentialsException;
 use App\Exception\InvalidTokenException;
+use App\Exception\ServerBusyException;
 use App\Exception\TokenExpiredException;
 use App\Repository\RefreshTokenRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
@@ -19,6 +20,8 @@ use App\Support\Config;
 use App\Support\ConnectionInterface;
 use App\Support\Jwks;
 use App\Support\JwtIssuer;
+use App\Support\Password\InMemoryHashSemaphore;
+use App\Support\Password\PasswordHasher;
 use App\Support\Queue\QueueInterface;
 use DateTimeImmutable;
 use Lcobucci\JWT\Configuration;
@@ -77,6 +80,52 @@ final class AuthServiceTest extends TestCase
         self::assertSame(900, $pair->expiresIn);
     }
 
+    public function testLoginRehashesLegacyHashWithCurrentParameters(): void
+    {
+        $legacy = password_hash(self::PASSWORD, PASSWORD_ARGON2ID, ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 1]);
+
+        $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('findActiveByEmail')->willReturn($this->userRow(['password_hash' => $legacy]));
+        $users->expects(self::once())
+            ->method('rehashPassword')
+            ->willReturnCallback(function (int $id, string $expected, string $hash) use ($legacy): bool {
+                self::assertSame(42, $id);
+                // 검증한 해시를 조건으로 넘겨야 동시 비밀번호 변경을 되돌리지 않는다.
+                self::assertSame($legacy, $expected);
+                self::assertStringStartsWith('$argon2id$v=19$m=19456,t=2,p=1$', $hash);
+                self::assertTrue(password_verify(self::PASSWORD, $hash));
+
+                return true;
+            });
+
+        $this->service($users, $this->createMock(RefreshTokenRepositoryInterface::class))
+            ->login(new LoginRequest('user@aivance.test', self::PASSWORD, Affiliation::Aivance), $this->context());
+    }
+
+    public function testLoginDoesNotRehashCurrentHash(): void
+    {
+        $current = (new PasswordHasher(new InMemoryHashSemaphore(1)))->hash(self::PASSWORD);
+
+        $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('findActiveByEmail')->willReturn($this->userRow(['password_hash' => $current]));
+        $users->expects(self::never())->method('rehashPassword');
+
+        $this->service($users, $this->createMock(RefreshTokenRepositoryInterface::class))
+            ->login(new LoginRequest('user@aivance.test', self::PASSWORD, Affiliation::Aivance), $this->context());
+    }
+
+    public function testFailedLoginDoesNotRehash(): void
+    {
+        $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('findActiveByEmail')->willReturn($this->userRow());
+        $users->expects(self::never())->method('rehashPassword');
+
+        $this->expectException(InvalidCredentialsException::class);
+
+        $this->service($users, $this->createMock(RefreshTokenRepositoryInterface::class))
+            ->login(new LoginRequest('user@aivance.test', 'wrong-password', Affiliation::Aivance), $this->context());
+    }
+
     public function testLoginWithWrongPasswordThrows(): void
     {
         $users = $this->createMock(UserRepositoryInterface::class);
@@ -85,6 +134,18 @@ final class AuthServiceTest extends TestCase
 
         $this->expectException(InvalidCredentialsException::class);
         $this->service($users, $tokens)->login(new LoginRequest('user@aivance.test', 'wrong', Affiliation::Aivance), $this->context());
+    }
+
+    public function testUnknownEmailRunsHashLikeKnownEmail(): void
+    {
+        // 없는 이메일도 해시 검증을 거쳐야 응답 시간·503 여부로 계정 존재를 구분할 수 없다.
+        $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('findActiveByEmail')->willReturn(null);
+
+        $this->expectException(ServerBusyException::class);
+
+        $this->service($users, $this->createMock(RefreshTokenRepositoryInterface::class), null, new InMemoryHashSemaphore(0))
+            ->login(new LoginRequest('nobody@aivance.test', self::PASSWORD, Affiliation::Aivance), $this->context());
     }
 
     public function testLoginWithUnknownEmailThrows(): void
@@ -303,6 +364,7 @@ final class AuthServiceTest extends TestCase
         UserRepositoryInterface $users,
         RefreshTokenRepositoryInterface $tokens,
         ?QueueInterface $queue = null,
+        ?InMemoryHashSemaphore $semaphore = null,
     ): AuthService {
         $db = $this->createMock(ConnectionInterface::class);
         $db->method('transaction')->willReturnCallback(static fn (callable $work): mixed => $work());
@@ -314,6 +376,7 @@ final class AuthServiceTest extends TestCase
             $this->clock,
             $db,
             $queue ?? $this->createMock(QueueInterface::class),
+            new PasswordHasher($semaphore ?? new InMemoryHashSemaphore(1)),
         );
     }
 

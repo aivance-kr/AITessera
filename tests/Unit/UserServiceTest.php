@@ -25,6 +25,8 @@ use App\Support\Config;
 use App\Support\ConnectionInterface;
 use App\Support\Jwks;
 use App\Support\JwtIssuer;
+use App\Support\Password\InMemoryHashSemaphore;
+use App\Support\Password\PasswordHasher;
 use App\Support\Queue\QueueInterface;
 use DateTimeImmutable;
 use Lcobucci\JWT\Configuration;
@@ -528,6 +530,7 @@ final class UserServiceTest extends TestCase
                 $this->clock,
                 new Jwks($this->config),
             ),
+            new PasswordHasher(new InMemoryHashSemaphore(1)),
         );
     }
 

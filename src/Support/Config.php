@@ -48,6 +48,9 @@ final readonly class Config
         public string $jwtPrivateKeyPath = '',
         public string $jwtPublicKeyPath = '',
         public string $jwtPrivateKeyPassphrase = '',
+        // 비밀번호 해시 동시 실행 한도(서버당)와 슬롯 대기 시간(ms). 대기 초과 시 503 SERVER_BUSY.
+        public int $hashMaxConcurrency = 8,
+        public int $hashWaitMs = 2000,
     ) {
     }
 
@@ -107,6 +110,8 @@ final readonly class Config
             anomalyScoreThreshold: self::int('ANOMALY_SCORE_THRESHOLD', 70),
             securityAlertRecipient: self::str('SECURITY_ALERT_RECIPIENT', ''),
             anomalyAlertCooldown: self::int('ANOMALY_ALERT_COOLDOWN', 1800),
+            hashMaxConcurrency: max(1, self::int('HASH_MAX_CONCURRENCY', 8)),
+            hashWaitMs: max(0, self::int('HASH_WAIT_MS', 2000)),
         );
     }
 

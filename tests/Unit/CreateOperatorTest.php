@@ -16,6 +16,8 @@ use App\Support\Config;
 use App\Support\ConnectionInterface;
 use App\Support\Jwks;
 use App\Support\JwtIssuer;
+use App\Support\Password\InMemoryHashSemaphore;
+use App\Support\Password\PasswordHasher;
 use App\Support\Queue\QueueInterface;
 use DateTimeImmutable;
 use Lcobucci\JWT\Configuration;
@@ -153,6 +155,7 @@ final class CreateOperatorTest extends TestCase
                 $clock,
                 new Jwks($config),
             ),
+            new PasswordHasher(new InMemoryHashSemaphore(1)),
         );
 
         return new CreateOperator($service);

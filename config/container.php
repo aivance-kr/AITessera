@@ -34,6 +34,9 @@ use App\Support\Cooldown\RedisCooldown;
 use App\Support\Database;
 use App\Support\Mail\LogMailer;
 use App\Support\Mail\MailerInterface;
+use App\Support\Password\HashSemaphoreInterface;
+use App\Support\Password\InMemoryHashSemaphore;
+use App\Support\Password\RedisHashSemaphore;
 use App\Support\Queue\InMemoryQueue;
 use App\Support\Queue\QueueInterface;
 use App\Support\Queue\RedisQueue;
@@ -135,6 +138,16 @@ return [
     // 로그인 이상 실시간 알림의 계정+IP별 폭주 방지에 쓴다.
     CooldownInterface::class => factory(static function (Config $config, RedisClient $redis): CooldownInterface {
         return $config->appEnv === 'testing' ? new InMemoryCooldown() : new RedisCooldown($redis);
+    }),
+
+    // 비밀번호 해시 동시 실행 제한 — 테스트는 인메모리(무-Redis), 그 외 Redis 세마포어(서버별 키).
+    // Argon2id 해시 1건이 19MiB 를 쓰므로 동시 로그인 폭주 시 메모리 포화를 막는다.
+    HashSemaphoreInterface::class => factory(static function (Config $config, RedisClient $redis): HashSemaphoreInterface {
+        if ($config->appEnv === 'testing') {
+            return new InMemoryHashSemaphore($config->hashMaxConcurrency);
+        }
+
+        return new RedisHashSemaphore($redis, $config->hashMaxConcurrency, $config->hashWaitMs, (string) gethostname());
     }),
 
     // 레이트 리밋 저장소 — 테스트는 인메모리(무-Redis), 그 외 Redis 캐시

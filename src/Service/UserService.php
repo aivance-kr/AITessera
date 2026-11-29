@@ -27,6 +27,7 @@ use App\Repository\UserRepositoryInterface;
 use App\Support\Config;
 use App\Support\ConnectionInterface;
 use App\Support\JwtIssuer;
+use App\Support\Password\PasswordHasher;
 use App\Support\Queue\QueueInterface;
 use Psr\Clock\ClockInterface;
 
@@ -49,6 +50,7 @@ final readonly class UserService
         private ClockInterface $clock,
         private ConnectionInterface $db,
         private JwtIssuer $jwt,
+        private PasswordHasher $hasher,
     ) {
     }
 
@@ -86,7 +88,7 @@ final readonly class UserService
                 throw new ForbiddenException('비활성화된 계정은 이 작업을 수행할 수 없습니다.');
             }
             if ($request->currentPassword === null
-                || !password_verify($request->currentPassword, $user->passwordHash)) {
+                || !$this->hasher->verify($request->currentPassword, $user->passwordHash)) {
                 throw new InvalidCredentialsException('현재 비밀번호가 일치하지 않습니다.');
             }
         }
@@ -102,7 +104,7 @@ final readonly class UserService
             if ($password === null) {
                 return null;
             }
-            $this->users->updatePassword($user->id, password_hash($password, PASSWORD_ARGON2ID), $now);
+            $this->users->updatePassword($user->id, $this->hasher->hash($password), $now);
 
             // 다른 기기 세션을 모두 끊고(삭제 — 재사용 감지 연쇄 무효화 방지), 현재 기기용 새 토큰 쌍을 발급한다
             $this->refreshTokens->deleteAllForUser($user->id);
@@ -136,7 +138,7 @@ final readonly class UserService
         }
         $user = User::fromRow($row);
 
-        if (!password_verify($password, $user->passwordHash)) {
+        if (!$this->hasher->verify($password, $user->passwordHash)) {
             throw new InvalidCredentialsException('비밀번호가 일치하지 않습니다.');
         }
 
@@ -198,7 +200,7 @@ final readonly class UserService
         $userId = $this->db->transaction(function () use ($request, $now, $token, $expiresAt): int {
             $newId = $this->users->create(
                 email: $request->email,
-                passwordHash: password_hash($request->password, PASSWORD_ARGON2ID),
+                passwordHash: $this->hasher->hash($request->password),
                 affiliation: $request->affiliation->value,
                 name: $request->name,
                 contact: $request->contact,
@@ -285,7 +287,7 @@ final readonly class UserService
         return $this->db->transaction(function () use ($request, $now): int {
             $newId = $this->users->create(
                 email: $request->email,
-                passwordHash: password_hash($request->password, PASSWORD_ARGON2ID),
+                passwordHash: $this->hasher->hash($request->password),
                 affiliation: $request->affiliation->value,
                 name: $request->name,
                 contact: $request->contact,

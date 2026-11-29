@@ -39,6 +39,7 @@ final class TokenController extends BaseController
             new OA\Response(response: 401, description: '자격증명 불일치 (INVALID_CREDENTIALS)', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
             new OA\Response(response: 403, description: '이메일 미인증 (EMAIL_NOT_VERIFIED)', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
             new OA\Response(response: 422, description: '유효성 검사 실패 (VALIDATION_ERROR)', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
+            new OA\Response(response: 503, description: '해시 동시 실행 한도 초과 — 잠시 후 재시도 (SERVER_BUSY)', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
         ],
     )]
     public function issue(ServerRequestInterface $request): ResponseInterface

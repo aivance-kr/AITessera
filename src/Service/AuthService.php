@@ -19,6 +19,7 @@ use App\Repository\RefreshTokenRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
 use App\Support\ConnectionInterface;
 use App\Support\JwtIssuer;
+use App\Support\Password\PasswordHasher;
 use App\Support\Queue\QueueInterface;
 use Psr\Clock\ClockInterface;
 
@@ -40,6 +41,7 @@ final readonly class AuthService
         private ClockInterface $clock,
         private ConnectionInterface $db,
         private QueueInterface $queue,
+        private PasswordHasher $hasher,
     ) {
     }
 
@@ -54,7 +56,7 @@ final readonly class AuthService
             }
 
             $user = User::fromRow($row);
-            if (!password_verify($request->password, $user->passwordHash)) {
+            if (!$this->hasher->verify($request->password, $user->passwordHash)) {
                 throw new InvalidCredentialsException();
             }
 
@@ -64,6 +66,12 @@ final readonly class AuthService
 
             $pair = $this->issuePair($user->id, $user->affiliation->value, $user->role);
             $this->users->updateLastLogin($user->id, $this->clock->now());
+
+            // 예전 파라미터로 만든 해시면 평문을 아는 지금 새 파라미터로 재해시해 둔다
+            // (password_needs_rehash 방식 — 로그인할 때마다 점진적으로 전환된다).
+            if ($this->hasher->needsRehash($user->passwordHash)) {
+                $this->users->updatePassword($user->id, $this->hasher->hash($request->password), $this->clock->now());
+            }
 
             $this->recordLoginEvent($request->email, $context, true);
 

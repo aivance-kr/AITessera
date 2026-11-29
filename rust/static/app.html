@@ -112,6 +112,8 @@ tbody tr { cursor: pointer; } tbody tr:hover { background: var(--soft); }
     return n;
   };
   const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); };
+  // 데모 사이트 체험용 계정 — 소개 페이지(/)에도 공개되어 있다
+  const DEMO = { email: 'admin@aivance.test', password: 'password1234!', affiliation: 'aivance' };
   const AFF = { aicura: 'AIcura', aicopia: 'AIcopia', aicreo: 'AIcreo', aivance: 'AIvance', ailicet: 'AIlicet' };
   const ROLE = { 1: '운영자', 2: '대리점', 3: '일반회원' };
   const NAME_LABEL = { aicura: '사용자 이름', aicopia: '닉네임', aicreo: '닉네임' };
@@ -269,7 +271,12 @@ tbody tr { cursor: pointer; } tbody tr:hover { background: var(--soft); }
     const rem = check('remember', '로그인 상태 유지', true);
     const btn = h('button', { class: 'btn block', type: 'submit', text: '로그인' });
     const resend = h('div');
-    const form = h('form', { novalidate: true }, al.box, email.wrap, pw.wrap, aff.wrap, rem.wrap, btn);
+    // 데모 계정으로 채워 바로 로그인 — 소개 페이지의 /app/login?demo=1 링크는 자동으로 누른다
+    const demoBtn = h('button', { class: 'btn line block', type: 'button', style: 'margin-top:10px', text: '데모 계정으로 로그인' });
+    const form = h('form', { novalidate: true }, al.box, email.wrap, pw.wrap, aff.wrap, rem.wrap, btn, demoBtn);
+    demoBtn.addEventListener('click', () => { email.inp.value = DEMO.email; pw.inp.value = DEMO.password; aff.inp.value = DEMO.affiliation; form.requestSubmit(); });
+    // 라우터가 화면을 붙인 뒤에 제출해야 한다 (분리된 form 은 requestSubmit 이 무시된다)
+    if (qs.get('demo') === '1') { let tries = 0; const auto = () => { if (form.isConnected) demoBtn.click(); else if (++tries < 50) setTimeout(auto, 20); }; setTimeout(auto); }
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(btn, al, async () => {
       resend.replaceChildren();
       try {
@@ -286,7 +293,8 @@ tbody tr { cursor: pointer; } tbody tr:hover { background: var(--soft); }
           } }));
           return;
         }
-        throw e;
+        // 로그인 실패(401)는 세션 만료가 아니므로 submit() 의 재이동 처리로 넘기지 않고 여기서 보여준다
+        al.set(e.message);
       }
     }); });
     return h('div', { class: 'auth' }, h('h1', { text: '로그인' }), h('p', { class: 'sub', text: 'AIvance 서비스 계정으로 로그인하세요.' }), h('div', { class: 'card' }, form, resend), h('p', { class: 'foot' }, '아직 계정이 없나요? ', link('/signup', '회원가입')));

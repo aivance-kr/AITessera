@@ -88,8 +88,9 @@ Rust 서버가 API 와 함께 제공하는 실제 회원 사이트다. `rust/sta
 | `/app/admin`, `/app/admin/users/{id}`, `/app/admin/new` | 운영자 전용 — 회원 목록(검색·필터·정렬·페이지), 상세·수정, 계정 생성 |
 
 - 운영 주소: `https://tessera.aivance.kr/app` (Apache 가 Rust 로 프록시하는 경로에 `/app` 만 추가되면 된다)
-- **인증 메일 링크**: PHP 워커가 `APP_BASE_URL + /verify-email?token=` 으로 링크를 만들므로, 운영 `.env` 의
-  `APP_BASE_URL` 을 `https://tessera.aivance.kr/app/` 로 두면 메일 링크가 이 사이트로 열린다.
+- **인증 메일 링크**: PHP 워커가 `APP_BASE_URL + /app/verify-email?token=` 으로 링크를 만든다. `APP_BASE_URL` 은
+  소개 페이지·sitemap 의 절대 URL 에도 쓰이므로 `https://tessera.aivance.kr/` 그대로 둔다(`/app` 을 붙이지 않는다).
+  메일 링크를 바꾼 배포 뒤에는 `mail:work` 워커를 재시작해야 반영된다.
 - 토큰 처리: 액세스 토큰 만료 30초 전·401 수신 시 리프레시 토큰으로 자동 갱신하고(동시 요청은 1회로 합침),
   갱신 실패 시 로그인 화면으로 보낸다. "로그인 상태 유지"는 localStorage, 해제하면 sessionStorage 에 보관한다.
 - 정적 HTML 은 인증·레이트 리밋 대상이 아니며 `noindex`·CSP·`X-Frame-Options: DENY` 헤더가 붙는다.

@@ -59,6 +59,19 @@ Rust 전용 추가 환경변수:
 | `APP_TIMEZONE` | `UTC` | **PHP `date.timezone` 과 같아야 한다** — DATETIME 저장/표시 문자열이 이 값 기준 |
 | `RUST_LOG` | `info,sqlx=warn` | 로그 레벨 |
 
+## 소개 페이지 (`/`) · 크롤러 파일
+
+PHP `LandingController`·`SeoController` 를 옮긴 공개 페이지다. 인증·레이트 리밋 대상이 아니다.
+
+| 경로 | 내용 |
+|------|------|
+| `/` | 소개 페이지 — `rust/static/landing.html` 을 내장, `{{version}}`·`{{base_url}}` 은 부팅 시 한 번 치환 |
+| `/robots.txt`, `/sitemap.xml`, `/llms.txt` | 검색·AI 크롤러용 파일 (`/api/`·`/app/` 은 크롤링 제외) |
+
+- 절대 URL(canonical·OG·sitemap)은 `APP_BASE_URL` 의 **오리진**으로 만든다. 운영 값이 `https://tessera.aivance.kr/app/` 이어도 `https://tessera.aivance.kr/` 가 된다.
+- 소개 페이지의 "데모 계정으로 접속" 버튼은 `/app/login?demo=1` 로 이동하고, 로그인 화면이 데모 계정(`admin@aivance.test`, 소속 `aivance`)으로 자동 로그인한다.
+  운영 DB 에 이 계정이 있어야 동작한다. 계정과 비밀번호는 페이지에 공개되어 있으므로 데모 데이터만 두는 서버에서만 쓴다.
+
 ## 회원 사이트 (`/app`)
 
 Rust 서버가 API 와 함께 제공하는 실제 회원 사이트다. `rust/static/app.html`(단일 HTML, 외부 의존 없음)을 바이너리에

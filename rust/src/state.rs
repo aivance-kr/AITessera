@@ -8,6 +8,7 @@ use sqlx::MySqlPool;
 use crate::config::Config;
 use crate::infra::{Queue, RateLimiter};
 use crate::jwt::JwtService;
+use crate::site::SitePages;
 
 pub struct AppState {
     pub config: Config,
@@ -15,6 +16,8 @@ pub struct AppState {
     pub jwt: JwtService,
     pub queue: Queue,
     pub limiter: RateLimiter,
+    /// 소개 페이지·robots·sitemap·llms — 부팅 시 한 번 만든다
+    pub site: SitePages,
 }
 
 pub type SharedState = Arc<AppState>;

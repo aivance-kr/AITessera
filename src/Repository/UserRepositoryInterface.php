@@ -117,6 +117,12 @@ interface UserRepositoryInterface
     public function updatePassword(int $id, string $passwordHash, DateTimeImmutable $at): void;
 
     /**
+     * 로그인 시 재해시 — 저장된 해시가 방금 검증한 $expectedHash 와 같을 때만 교체한다(compare-and-set).
+     * 검증과 저장 사이에 비밀번호가 바뀌었으면 덮어쓰지 않고 FALSE 를 반환한다(예전 비밀번호 부활 방지).
+     */
+    public function rehashPassword(int $id, string $expectedHash, string $newHash, DateTimeImmutable $at): bool;
+
+    /**
      * 회원을 소프트 삭제(탈퇴)한다 — deleted_at 설정 + 비활성화(이슈 #39).
      */
     public function softDelete(int $id, DateTimeImmutable $at): void;

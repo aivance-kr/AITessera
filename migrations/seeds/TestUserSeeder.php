@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Support\Password\PasswordHasher;
 use Phinx\Seed\AbstractSeed;
 
 /**
@@ -28,7 +29,7 @@ final class TestUserSeeder extends AbstractSeed
         $this->table('users')->insert([
             [
                 'email' => 'admin@aivance.test',
-                'password_hash' => password_hash('password1234!', PASSWORD_ARGON2ID),
+                'password_hash' => password_hash('password1234!', PASSWORD_ARGON2ID, PasswordHasher::OPTIONS),
                 'affiliation' => 'aivance',
                 'role' => 1, // 운영자
                 'name' => '관리자',

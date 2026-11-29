@@ -77,6 +77,31 @@ final class UserRepositoryTest extends TestCase
         self::assertNotNull($row['email_verified_at']);
     }
 
+    public function testRehashPasswordOnlyReplacesTheVerifiedHash(): void
+    {
+        $old = password_hash('irrelevant', PASSWORD_BCRYPT);
+        $id = $this->repository->create(
+            email: 'itest-' . bin2hex(random_bytes(5)) . '@aivance.test',
+            passwordHash: $old,
+            affiliation: 'aivance',
+            name: '재해시테스트',
+            contact: '010-0000-0000',
+            company: null,
+            profile: [],
+            agreedAt: new DateTimeImmutable('2026-07-06 09:00:00'),
+        );
+        $at = new DateTimeImmutable('2026-07-06 09:05:00');
+
+        // 검증한 해시가 그대로일 때만 교체된다.
+        self::assertTrue($this->repository->rehashPassword($id, $old, 'rehashed-1', $at));
+
+        // 그 사이 비밀번호가 바뀌었으면(=저장된 해시가 다르면) 덮어쓰지 않는다.
+        self::assertFalse($this->repository->rehashPassword($id, $old, 'rehashed-2', $at));
+        $row = $this->repository->findById($id);
+        self::assertNotNull($row);
+        self::assertSame('rehashed-1', $row['password_hash']);
+    }
+
     public function testFindProfileByIdReturnsSafeColumns(): void
     {
         $id = $this->repository->create(

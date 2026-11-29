@@ -15,6 +15,7 @@ use App\Exception\ValidationException;
 use App\Repository\RefreshTokenRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
 use App\Support\ConnectionInterface;
+use App\Support\Password\PasswordHasher;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -31,6 +32,7 @@ final readonly class UserAdminService
         private RefreshTokenRepositoryInterface $refreshTokens,
         private ConnectionInterface $db,
         private ClockInterface $clock,
+        private PasswordHasher $hasher,
     ) {
     }
 
@@ -113,7 +115,7 @@ final readonly class UserAdminService
                 $this->users->updateFields($targetId, $fields, $now);
             }
             if ($password !== null) {
-                $this->users->updatePassword($targetId, password_hash($password, PASSWORD_ARGON2ID), $now);
+                $this->users->updatePassword($targetId, $this->hasher->hash($password), $now);
                 // 재설정 시 기존 세션을 삭제한다 — 폐기로 남기면 옛 기기의 refresh 가 재사용 감지를
                 // 일으켜 회원이 새 비밀번호로 로그인한 세션까지 무효화된다
                 $this->refreshTokens->deleteAllForUser($targetId);

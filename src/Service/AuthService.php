@@ -19,6 +19,7 @@ use App\Repository\RefreshTokenRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
 use App\Support\ConnectionInterface;
 use App\Support\JwtIssuer;
+use App\Support\Password\PasswordHasher;
 use App\Support\Queue\QueueInterface;
 use Psr\Clock\ClockInterface;
 
@@ -40,6 +41,7 @@ final readonly class AuthService
         private ClockInterface $clock,
         private ConnectionInterface $db,
         private QueueInterface $queue,
+        private PasswordHasher $hasher,
     ) {
     }
 
@@ -50,11 +52,13 @@ final readonly class AuthService
         try {
             $row = $this->users->findActiveByEmail($request->email, $request->affiliation->value);
             if ($row === null) {
+                // 계정 존재 여부가 응답 시간·503 으로 드러나지 않도록 더미 검증을 거친다.
+                $this->hasher->verifyDummy($request->password);
                 throw new InvalidCredentialsException();
             }
 
             $user = User::fromRow($row);
-            if (!password_verify($request->password, $user->passwordHash)) {
+            if (!$this->hasher->verify($request->password, $user->passwordHash)) {
                 throw new InvalidCredentialsException();
             }
 
@@ -64,6 +68,18 @@ final readonly class AuthService
 
             $pair = $this->issuePair($user->id, $user->affiliation->value, $user->role);
             $this->users->updateLastLogin($user->id, $this->clock->now());
+
+            // 예전 파라미터로 만든 해시면 평문을 아는 지금 새 파라미터로 재해시해 둔다
+            // (password_needs_rehash 방식 — 로그인할 때마다 점진적으로 전환된다).
+            if ($this->hasher->needsRehash($user->passwordHash)) {
+                // 검증한 해시를 조건으로 교체한다 — 그 사이 비밀번호가 바뀌었으면 건너뛴다(옛 비밀번호 부활 방지).
+                $this->users->rehashPassword(
+                    $user->id,
+                    $user->passwordHash,
+                    $this->hasher->hash($request->password),
+                    $this->clock->now(),
+                );
+            }
 
             $this->recordLoginEvent($request->email, $context, true);
 

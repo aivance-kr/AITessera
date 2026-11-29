@@ -342,6 +342,27 @@ pub async fn update_fields(
     Ok(())
 }
 
+/// 로그인 시 재해시 — 저장된 해시가 방금 검증한 `expected` 와 같을 때만 교체한다(compare-and-set).
+/// 검증과 저장 사이에 비밀번호가 바뀌었으면 덮어쓰지 않고 false (예전 비밀번호 부활 방지).
+pub async fn rehash_password(
+    db: impl MySqlExecutor<'_>,
+    id: i64,
+    expected: &str,
+    hash: &str,
+    at: NaiveDateTime,
+) -> AppResult<bool> {
+    let result = sqlx::query(
+        "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ? AND password_hash = ?",
+    )
+    .bind(hash)
+    .bind(at)
+    .bind(id)
+    .bind(expected)
+    .execute(db)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
 pub async fn update_password(
     db: impl MySqlExecutor<'_>,
     id: i64,

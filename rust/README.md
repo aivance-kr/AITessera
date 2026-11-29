@@ -59,18 +59,28 @@ Rust 전용 추가 환경변수:
 | `APP_TIMEZONE` | `UTC` | **PHP `date.timezone` 과 같아야 한다** — DATETIME 저장/표시 문자열이 이 값 기준 |
 | `RUST_LOG` | `info,sqlx=warn` | 로그 레벨 |
 
-## API 테스트 콘솔 (`/playground`)
+## 회원 사이트 (`/app`)
 
-모든 엔드포인트(헬스·JWKS·로그인/갱신/로그아웃·가입/인증/재발송·내 정보·관리자 회원 관리·운영자 생성·로그 수집)를
-브라우저에서 직접 호출해 볼 수 있는 단일 HTML 페이지다. `rust/static/playground.html` 을 바이너리에 내장(`include_str!`)해
-`GET /playground` 로 제공하므로 별도 배포 단계가 없고, PHP 코드는 건드리지 않는다.
+Rust 서버가 API 와 함께 제공하는 실제 회원 사이트다. `rust/static/app.html`(단일 HTML, 외부 의존 없음)을 바이너리에
+내장(`include_str!`)하므로 별도 배포 단계가 없고 PHP 코드는 건드리지 않는다.
+`/app` 아래 모든 경로가 같은 HTML 을 받고, 화면 전환은 브라우저의 History API 가 처리한다.
 
-- 운영: `https://tessera.aivance.kr/playground` (Apache 가 Rust 로 프록시하는 경로 그대로 — 서브디렉토리 하나만 추가됨). 인증 없이 열리는 공개 경로이며 `noindex` 헤더를 붙인다.
-- 로컬: `http://127.0.0.1:8306/playground`
-- 토큰은 로그인/갱신 성공 시 자동 저장(탭 `sessionStorage`)되고, 만료 임박 시 자동 갱신한다. 비밀번호는 저장하지 않는다.
-- Raw 모드로 임의 메서드·경로·본문을 보내거나, 반복 전송으로 레이트 리밋(429)을 확인할 수 있다.
-- 운영 데이터에 영향이 가므로 회원 탈퇴·관리자 수정은 테스트 계정으로만 시험한다.
-- Apache 가 `/api`, `/health` 등만 프록시하도록 경로를 나눠 둔 경우 `/playground` 를 같은 대상으로 추가해야 한다.
+| 경로 | 화면 |
+|------|------|
+| `/app/login` | 로그인 (로그인 상태 유지, 미인증 시 인증 메일 재발송) |
+| `/app/signup` | 회원가입 — 소속별 프로필 입력(aicura: 나이·성별·출신, aicopia: 성별·생일·주소) |
+| `/app/verify-email?token=…` | 이메일 인증 — 인증 메일 링크가 여는 화면 |
+| `/app/me`, `/app/me/edit` | 내 정보 조회·수정 (변경한 항목만 PATCH) |
+| `/app/security` | 액세스 토큰 클레임·만료 표시, 서버/브라우저(RS256+JWKS) 검증, 토큰 갱신(rotation), 비밀번호 변경, 회원 탈퇴 |
+| `/app/admin`, `/app/admin/users/{id}`, `/app/admin/new` | 운영자 전용 — 회원 목록(검색·필터·정렬·페이지), 상세·수정, 계정 생성 |
+
+- 운영 주소: `https://tessera.aivance.kr/app` (Apache 가 Rust 로 프록시하는 경로에 `/app` 만 추가되면 된다)
+- **인증 메일 링크**: PHP 워커가 `APP_BASE_URL + /verify-email?token=` 으로 링크를 만들므로, 운영 `.env` 의
+  `APP_BASE_URL` 을 `https://tessera.aivance.kr/app/` 로 두면 메일 링크가 이 사이트로 열린다.
+- 토큰 처리: 액세스 토큰 만료 30초 전·401 수신 시 리프레시 토큰으로 자동 갱신하고(동시 요청은 1회로 합침),
+  갱신 실패 시 로그인 화면으로 보낸다. "로그인 상태 유지"는 localStorage, 해제하면 sessionStorage 에 보관한다.
+- 정적 HTML 은 인증·레이트 리밋 대상이 아니며 `noindex`·CSP·`X-Frame-Options: DENY` 헤더가 붙는다.
+- 운영자 계정 생성은 API 규칙대로 본인 소속 계정만 만들 수 있다.
 
 ## PHP 와 응답 동등성 검사
 

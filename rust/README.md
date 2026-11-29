@@ -59,6 +59,19 @@ Rust 전용 추가 환경변수:
 | `APP_TIMEZONE` | `UTC` | **PHP `date.timezone` 과 같아야 한다** — DATETIME 저장/표시 문자열이 이 값 기준 |
 | `RUST_LOG` | `info,sqlx=warn` | 로그 레벨 |
 
+## API 테스트 콘솔 (`/playground`)
+
+모든 엔드포인트(헬스·JWKS·로그인/갱신/로그아웃·가입/인증/재발송·내 정보·관리자 회원 관리·운영자 생성·로그 수집)를
+브라우저에서 직접 호출해 볼 수 있는 단일 HTML 페이지다. `rust/static/playground.html` 을 바이너리에 내장(`include_str!`)해
+`GET /playground` 로 제공하므로 별도 배포 단계가 없고, PHP 코드는 건드리지 않는다.
+
+- 운영: `https://tessera.aivance.kr/playground` (Apache 가 Rust 로 프록시하는 경로 그대로 — 서브디렉토리 하나만 추가됨). 인증 없이 열리는 공개 경로이며 `noindex` 헤더를 붙인다.
+- 로컬: `http://127.0.0.1:8306/playground`
+- 토큰은 로그인/갱신 성공 시 자동 저장(탭 `sessionStorage`)되고, 만료 임박 시 자동 갱신한다. 비밀번호는 저장하지 않는다.
+- Raw 모드로 임의 메서드·경로·본문을 보내거나, 반복 전송으로 레이트 리밋(429)을 확인할 수 있다.
+- 운영 데이터에 영향이 가므로 회원 탈퇴·관리자 수정은 테스트 계정으로만 시험한다.
+- Apache 가 `/api`, `/health` 등만 프록시하도록 경로를 나눠 둔 경우 `/playground` 를 같은 대상으로 추가해야 한다.
+
 ## PHP 와 응답 동등성 검사
 
 두 서버를 **같은 테스트 DB** 에 붙여 띄운 뒤 실행한다. 운영/개발 DB 를 쓰지 말 것.

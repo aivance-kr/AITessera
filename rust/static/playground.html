@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AITessera API 테스트 콘솔</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --panel2: #f0f2f5; --line: #dde1e7; --text: #1c2330; --muted: #667085;
+  --accent: #3b5bdb; --accent-fg: #fff; --ok: #1a7f4b; --warn: #b26a00; --err: #c92a2a;
+  --get: #1a7f4b; --post: #3b5bdb; --patch: #b26a00; --delete: #c92a2a;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151b; --panel: #1a1f29; --panel2: #232a37; --line: #2f3747; --text: #e6e9ef; --muted: #98a2b3;
+    --accent: #7c93ff; --accent-fg: #0d1020; --ok: #4cc38a; --warn: #f0a93b; --err: #ff7b7b;
+    --get: #4cc38a; --post: #7c93ff; --patch: #f0a93b; --delete: #ff7b7b;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151b; --panel: #1a1f29; --panel2: #232a37; --line: #2f3747; --text: #e6e9ef; --muted: #98a2b3;
+  --accent: #7c93ff; --accent-fg: #0d1020; --ok: #4cc38a; --warn: #f0a93b; --err: #ff7b7b;
+  --get: #4cc38a; --post: #7c93ff; --patch: #f0a93b; --delete: #ff7b7b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Noto Sans KR", sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
+
+.app { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto 1fr; height: 100vh; }
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+header .spacer { flex: 1; }
+header label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+header input[type=text] { width: 260px; }
+nav { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 8px 0 24px; }
+nav h3 { margin: 14px 16px 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+nav button { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; background: none; border: 0; padding: 6px 16px; cursor: pointer; border-left: 3px solid transparent; }
+nav button:hover { background: var(--panel2); }
+nav button.active { background: var(--panel2); border-left-color: var(--accent); }
+nav .path { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m { font: 700 10px/1 var(--mono); min-width: 44px; text-align: center; padding: 3px 0; border-radius: 3px; color: #fff; flex: none; }
+.m.GET { background: var(--get); } .m.POST { background: var(--post); } .m.PATCH { background: var(--patch); } .m.DELETE { background: var(--delete); }
+.lock { margin-left: auto; font-size: 11px; color: var(--muted); flex: none; }
+
+main { overflow-y: auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.card h2 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card h4 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.desc { color: var(--muted); margin: 0 0 10px; }
+.desc code, .note code { background: var(--panel2); padding: 1px 4px; border-radius: 3px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+
+.field { margin-bottom: 10px; }
+.field > label { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.field > label b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+.req { color: var(--err); }
+.tag { font-size: 10px; background: var(--panel2); padding: 0 5px; border-radius: 3px; }
+input[type=text], input[type=password], input[type=email], input[type=number], select, textarea {
+  width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+textarea { font-family: var(--mono); font-size: 12.5px; min-height: 90px; resize: vertical; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 6px; }
+button.btn { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 5px; padding: 7px 14px; cursor: pointer; font-weight: 600; }
+button.btn:disabled { opacity: .5; cursor: wait; }
+button.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 10px; cursor: pointer; font-size: 12.5px; }
+button.ghost:hover { border-color: var(--accent); }
+.small { padding: 2px 8px; font-size: 12px; }
+
+.badge { font: 700 12px var(--mono); padding: 2px 8px; border-radius: 4px; background: var(--panel2); }
+.s2 { color: var(--ok); } .s3 { color: var(--warn); } .s4 { color: var(--warn); } .s5, .s0 { color: var(--err); }
+pre.out { margin: 8px 0 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; max-height: 480px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+pre.out.hdr { max-height: 160px; color: var(--muted); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 12.5px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); word-break: break-all; }
+.tok { word-break: break-all; font-family: var(--mono); font-size: 11.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; max-height: 70px; overflow: auto; }
+
+.hist { max-height: 340px; overflow-y: auto; }
+.hist button { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 5px 4px; cursor: pointer; }
+.hist button:hover { background: var(--panel2); }
+.hist .t { color: var(--muted); font-size: 11px; margin-left: auto; white-space: nowrap; }
+.hist .p { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.tabs button { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; font-size: 12.5px; }
+.tabs button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.toast { position: fixed; right: 16px; bottom: 16px; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
+.toast.show { opacity: .95; }
+.hidden { display: none !important; }
+
+@media (max-width: 960px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; height: auto; min-height: 100vh; }
+  nav { border-right: 0; border-bottom: 1px solid var(--line); max-height: 220px; }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  header input[type=text] { width: 100%; }
+  main { overflow: visible; padding: 12px 16px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>AITessera API 테스트 콘솔</h1>
+    <label>Base URL <input id="base" type="text" spellcheck="false" aria-label="Base URL"></label>
+    <label>인증
+      <select id="authMode" aria-label="Authorization 모드">
+        <option value="stored">저장된 액세스 토큰</option>
+        <option value="none">토큰 없이</option>
+        <option value="custom">직접 입력</option>
+      </select>
+    </label>
+    <input id="authCustom" class="hidden" type="text" placeholder="Bearer 토큰 값" spellcheck="false" aria-label="직접 입력 토큰" style="width:220px">
+    <label class="check"><input id="autoRefresh" type="checkbox" checked> 만료 임박 시 자동 갱신</label>
+    <span class="spacer"></span>
+    <button class="ghost" id="themeBtn" type="button">테마</button>
+    <a class="ghost" style="text-decoration:none;color:inherit" href="../api/docs" target="_blank" rel="noopener">API 문서(RapiDoc)</a>
+  </header>
+
+  <nav id="nav" aria-label="엔드포인트"></nav>
+
+  <main>
+    <div class="cols">
+      <section class="card" id="formCard"></section>
+      <section class="card" id="respCard">
+        <h2>응답 <span id="respStatus"></span></h2>
+        <div class="note" id="respMeta">요청을 보내면 여기에 결과가 표시됩니다.</div>
+        <div class="tabs"><button class="on" data-tab="body" type="button">본문</button><button data-tab="headers" type="button">헤더</button><button data-tab="req" type="button">요청</button></div>
+        <pre class="out" id="respBody"></pre>
+        <pre class="out hdr hidden" id="respHeaders"></pre>
+        <pre class="out hidden" id="respReq"></pre>
+        <div class="row" style="margin-top:8px"><button class="ghost" id="copyCurl" type="button">cURL 복사</button><button class="ghost" id="copyBody" type="button">본문 복사</button></div>
+      </section>
+    </div>
+
+    <div class="cols">
+      <section class="card">
+        <h2>토큰 상태</h2>
+        <p class="desc">로그인·갱신 성공 시 자동 저장됩니다 (이 탭의 sessionStorage).</p>
+        <dl class="kv" id="tokInfo"></dl>
+        <h4>access_token</h4><div class="tok" id="tokAccess">—</div>
+        <h4>refresh_token</h4><div class="tok" id="tokRefresh">—</div>
+        <h4>access_token 클레임</h4><pre class="out" id="tokClaims" style="max-height:140px">—</pre>
+        <div class="row" style="margin-top:8px"><button class="ghost" id="tokClear" type="button">토큰 비우기</button><button class="ghost" id="tokManual" type="button">직접 설정…</button></div>
+      </section>
+      <section class="card">
+        <h2>요청 기록 <button class="ghost small" id="histClear" type="button">지우기</button></h2>
+        <div class="hist" id="hist"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids) if (k != null) n.append(k);
+    return n;
+  };
+  const store = {
+    get(k, d = null) { try { const v = sessionStorage.getItem('aitessera.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { sessionStorage.setItem('aitessera.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
+  };
+  const local = {
+    get(k, d = null) { try { const v = localStorage.getItem('aitessera.' + k); return v == null ? d : v; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('aitessera.' + k, v); } catch { /* ignore */ } },
+  };
+
+  const AFFS = ['aicura', 'aicopia', 'aicreo', 'aivance', 'ailicet'];
+  const PROFILE_SAMPLE = {
+    aicura: { age: 30, sex: 'M', where_from: 'Seoul' },
+    aicopia: { gender: 'female', birthday: '1990-05-01', zipcode: '06236', address1: '서울시 강남구', address2: '테헤란로 1' },
+    aicreo: {}, aivance: {}, ailicet: {},
+  };
+  const SAMPLE_PW = 'Test1234!@#x';
+
+  // ───────── 엔드포인트 정의 ─────────
+  // field: {name, label, type(text|password|email|select|check|json|number), in(body|query|path), req, opts, def, share, hint}
+  const aff = (extra = {}) => ({ name: 'affiliation', label: '소속', type: 'select', opts: AFFS, req: true, share: 'affiliation', ...extra });
+  const profileField = { name: 'profile', label: '프로필(소속별 부가 항목)', type: 'json', def: '{}', hint: '소속을 바꾸면 예시가 채워집니다. 정의되지 않은 키는 422.' };
+
+  const EPS = [
+    { group: '시스템', items: [
+      { id: 'health', m: 'GET', path: '/health', auth: 'none', title: '헬스 체크', desc: 'DB/Redis 와 무관하게 고정 응답을 돌려줍니다. 레이트 리밋 대상이 아닙니다.', fields: [] },
+      { id: 'jwks1', m: 'GET', path: '/.well-known/jwks.json', auth: 'none', title: 'JWKS (well-known)', desc: 'RS256 사용 시 공개키 집합. HS256 이면 빈 keys 일 수 있습니다.', fields: [] },
+      { id: 'jwks2', m: 'GET', path: '/api/v1/jwks.json', auth: 'none', title: 'JWKS (v1)', desc: '위와 동일한 본문 (Cache-Control: public, max-age=3600).', fields: [] },
+      { id: 'spec', m: 'GET', path: '/api/v1/openapi.json', auth: 'none', title: 'OpenAPI 스펙', desc: '컴파일 시 내장된 스냅샷입니다.', fields: [] },
+    ] },
+    { group: '인증 (토큰)', items: [
+      { id: 'login', m: 'POST', path: '/api/v1/tokens', auth: 'none', title: '로그인 — 토큰 발급', desc: '이메일·비밀번호·소속으로 액세스/리프레시 토큰을 발급합니다. 성공 시 201, 토큰은 자동 저장됩니다.',
+        fields: [
+          { name: 'email', label: '이메일', type: 'email', req: true, share: 'email' },
+          { name: 'password', label: '비밀번호', type: 'password', req: true, share: 'password', hint: '비밀번호는 이 탭 메모리에만 유지됩니다.' },
+          aff(),
+        ], onOk: 'saveTokens' },
+      { id: 'refresh', m: 'POST', path: '/api/v1/tokens/refresh', auth: 'none', title: '토큰 갱신 (rotation)', desc: '리프레시 토큰을 새 토큰 쌍으로 교환합니다. 사용한 리프레시 토큰은 폐기됩니다 — 재사용하면 401 이 되는지 확인해 보세요.',
+        fields: [{ name: 'refresh_token', label: 'refresh_token', type: 'text', req: true, fill: 'refresh' }], onOk: 'saveTokens' },
+      { id: 'logout', m: 'DELETE', path: '/api/v1/tokens', auth: 'none', title: '로그아웃 — 토큰 폐기', desc: '리프레시 토큰을 폐기합니다. 204 No Content.',
+        fields: [{ name: 'refresh_token', label: 'refresh_token', type: 'text', req: true, fill: 'refresh' }], onOk: 'clearRefresh' },
+    ] },
+    { group: '회원가입 / 이메일 인증', items: [
+      { id: 'register', m: 'POST', path: '/api/v1/users', auth: 'none', title: '회원가입', desc: '가입 후 인증 메일이 큐로 발송됩니다(201). 비밀번호는 10자 이상, 영문·숫자·특수문자 각 1개 이상.',
+        fields: [
+          { name: 'email', label: '이메일', type: 'email', req: true, share: 'email' },
+          { name: 'password', label: '비밀번호', type: 'password', req: true, share: 'password', def: SAMPLE_PW },
+          aff(),
+          { name: 'name', label: '이름/닉네임', type: 'text', req: true, def: '테스터' },
+          { name: 'contact', label: '연락처', type: 'text', req: true, def: '010-0000-0000' },
+          { name: 'company', label: '회사', type: 'text' },
+          { name: 'terms_agreed', label: '이용약관 동의', type: 'check', req: true, def: true },
+          { name: 'third_party_agreed', label: '제3자 제공 동의', type: 'check', req: true, def: true },
+          profileField,
+        ], tools: ['randomEmail'] },
+      { id: 'verify', m: 'POST', path: '/api/v1/users/verify', auth: 'none', title: '이메일 인증', desc: '인증 메일에 담긴 토큰을 제출합니다. 메일은 큐(mail:work)를 통해 발송되므로 수신한 메일의 토큰을 붙여넣으세요.',
+        fields: [{ name: 'token', label: '인증 토큰', type: 'text', req: true }] },
+      { id: 'resend', m: 'POST', path: '/api/v1/users/verify/resend', auth: 'none', title: '인증 메일 재발송', desc: '이메일 존재 여부와 무관하게 항상 202 를 돌려줍니다(계정 열거 방지).',
+        fields: [{ name: 'email', label: '이메일', type: 'email', req: true, share: 'email' }, aff()] },
+    ] },
+    { group: '내 정보 (/me)', items: [
+      { id: 'meShow', m: 'GET', path: '/api/v1/me', auth: 'user', title: '내 정보 조회', desc: '액세스 토큰의 sub 회원 정보를 반환합니다.', fields: [] },
+      { id: 'meUpdate', m: 'PATCH', path: '/api/v1/me', auth: 'user', title: '내 정보 수정', desc: '보낸 필드만 수정합니다. 비밀번호 변경 시 current_password 가 필요합니다. 비워둔 칸은 전송하지 않습니다.',
+        fields: [
+          { name: 'name', label: '이름', type: 'text' },
+          { name: 'contact', label: '연락처', type: 'text' },
+          { name: 'company', label: '회사 (빈 문자열 전송으로 삭제)', type: 'text', hint: '삭제하려면 아래 "빈 문자열 전송"을 체크하세요.', emptyToggle: true },
+          { name: 'password', label: '새 비밀번호', type: 'password' },
+          { name: 'current_password', label: '현재 비밀번호', type: 'password', share: 'password' },
+          { name: 'profile', label: 'profile (JSON, 비우면 미전송)', type: 'json', def: '' },
+        ] },
+      { id: 'meDelete', m: 'DELETE', path: '/api/v1/me', auth: 'user', title: '회원 탈퇴', desc: '본인 확인용 비밀번호가 필요합니다. 성공 시 204. 되돌릴 수 없으니 테스트 계정으로만 시험하세요.',
+        fields: [{ name: 'password', label: '비밀번호', type: 'password', req: true, share: 'password' }], confirm: '정말 탈퇴 요청을 보낼까요?' },
+    ] },
+    { group: '관리자 (operator)', items: [
+      { id: 'users', m: 'GET', path: '/api/v1/users', auth: 'operator', title: '회원 목록', desc: '페이지네이션·필터·정렬. 응답 meta 에 페이지 정보가 담깁니다. 운영자(role=1) 토큰이 필요합니다.',
+        fields: [
+          { name: 'page', label: 'page', type: 'number', in: 'query' },
+          { name: 'per_page', label: 'per_page (최대 100)', type: 'number', in: 'query' },
+          { name: 'role', label: 'role', type: 'select', opts: ['', '1', '2', '3'], in: 'query', hint: '1=operator, 2=agency, 3=member' },
+          { name: 'is_active', label: 'is_active', type: 'select', opts: ['', 'true', 'false'], in: 'query' },
+          { name: 'q', label: '검색어 q (이메일/이름)', type: 'text', in: 'query' },
+          { name: 'sort', label: 'sort', type: 'select', opts: ['', 'created_at', '-created_at', 'id', '-id', 'email', '-email', 'name', '-name'], in: 'query' },
+        ] },
+      { id: 'userShow', m: 'GET', path: '/api/v1/users/{id}', auth: 'operator', title: '회원 상세', desc: '관리용 상세 뷰를 반환합니다.',
+        fields: [{ name: 'id', label: '회원 ID', type: 'number', in: 'path', req: true, share: 'userId' }] },
+      { id: 'userUpdate', m: 'PATCH', path: '/api/v1/users/{id}', auth: 'operator', title: '회원 수정', desc: '권한·활성 여부·비밀번호 등을 수정하고 최신 상태를 반환합니다. 비워둔 칸은 전송하지 않습니다.',
+        fields: [
+          { name: 'id', label: '회원 ID', type: 'number', in: 'path', req: true, share: 'userId' },
+          { name: 'name', label: '이름', type: 'text' },
+          { name: 'contact', label: '연락처', type: 'text' },
+          { name: 'company', label: '회사', type: 'text', emptyToggle: true },
+          { name: 'role', label: 'role', type: 'select', opts: ['', '1', '2', '3'] },
+          { name: 'is_active', label: 'is_active', type: 'select', opts: ['', 'true', 'false'] },
+          { name: 'password', label: '새 비밀번호', type: 'password' },
+          { name: 'profile', label: 'profile (JSON, 비우면 미전송)', type: 'json', def: '' },
+        ] },
+      { id: 'operatorCreate', m: 'POST', path: '/api/v1/operators', auth: 'operator', title: '관리 계정 생성', desc: '이메일 인증이 완료된 상태로 계정을 만듭니다(201). 운영자 토큰이 필요합니다.',
+        fields: [
+          { name: 'email', label: '이메일', type: 'email', req: true },
+          { name: 'role', label: 'role', type: 'select', opts: ['1', '2', '3'], req: true, def: '3', cast: 'int' },
+          { name: 'password', label: '비밀번호', type: 'password', req: true, def: SAMPLE_PW },
+          aff({ share: null }),
+          { name: 'name', label: '이름', type: 'text', req: true, def: '관리 테스터' },
+          { name: 'contact', label: '연락처', type: 'text', req: true, def: '010-0000-0000' },
+          { name: 'company', label: '회사', type: 'text' },
+          profileField,
+        ], tools: ['randomEmail'] },
+    ] },
+    { group: '로그 수집', items: [
+      { id: 'log', m: 'POST', path: '/api/v1/logs', auth: 'none', title: '클라이언트 로그 전송', desc: '로그를 큐에 적재합니다(202). 토큰 없이 호출할 수 있습니다.',
+        fields: [
+          { name: 'level', label: 'level', type: 'select', opts: ['debug', 'info', 'notice', 'warning', 'error', 'critical'], req: true, def: 'info' },
+          { name: 'message', label: 'message', type: 'text', req: true, def: '테스트 콘솔에서 보낸 로그' },
+          { name: 'context', label: 'context (JSON 객체)', type: 'json', def: '{"from":"playground"}' },
+          { name: 'source', label: 'source', type: 'text', def: 'playground' },
+          { name: 'user_id', label: 'user_id', type: 'number' },
+          { name: 'logged_at', label: 'logged_at (날짜/시각)', type: 'text', hint: '예: 2026-01-01T09:00:00Z' },
+        ] },
+    ] },
+    { group: '고급', items: [
+      { id: 'raw', raw: true, m: 'GET', path: '', auth: 'any', title: 'Raw 요청 / 반복 전송', desc: '임의의 메서드·경로·본문을 보냅니다. 존재하지 않는 경로(404/401), 허용되지 않는 메서드(405), 레이트 리밋(429)을 확인할 때 사용하세요.', fields: [] },
+    ] },
+  ];
+  const FLAT = EPS.flatMap(g => g.items);
+
+  // ───────── 상태 ─────────
+  const S = {
+    ep: null,
+    shared: store.get('shared', {}),
+    tokens: store.get('tokens', { access: '', refresh: '' }),
+    last: null,
+    history: [],
+    seq: 0,
+  };
+  const pw = { password: '' };  // 비밀번호 공유값은 sessionStorage 에 두지 않는다
+
+  // ───────── 공통 유틸 ─────────
+  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); };
+  const copy = async (text, msg = '복사했습니다') => { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast('복사 실패 — 직접 선택해 복사하세요'); } };
+  const b64urlDecode = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); const bin = atob(s); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
+  const claims = (jwt) => { try { return JSON.parse(b64urlDecode(jwt.split('.')[1])); } catch { return null; } };
+  const base = () => $('#base').value.trim().replace(/\/+$/, '');
+  const fmtTime = (sec) => new Date(sec * 1000).toLocaleString();
+
+  // ───────── 토큰 ─────────
+  function setTokens(access, refresh) {
+    S.tokens = { access: access || '', refresh: refresh || '' };
+    store.set('tokens', S.tokens);
+    renderTokens();
+  }
+  function renderTokens() {
+    const { access, refresh } = S.tokens;
+    $('#tokAccess').textContent = access || '—';
+    $('#tokRefresh').textContent = refresh || '—';
+    const c = access ? claims(access) : null;
+    $('#tokClaims').textContent = c ? JSON.stringify(c, null, 2) : '—';
+    const kv = $('#tokInfo'); kv.textContent = '';
+    const add = (k, v) => { kv.append(el('dt', { text: k }), el('dd', { text: v })); };
+    if (c) {
+      add('sub (회원 ID)', String(c.sub ?? '—'));
+      if (c.role !== undefined) add('role', String(c.role));
+      if (c.aff !== undefined || c.affiliation !== undefined) add('소속', String(c.aff ?? c.affiliation));
+      if (c.exp) { add('만료', fmtTime(c.exp)); const left = c.exp - Math.floor(Date.now() / 1000); add('남은 시간', left > 0 ? left + '초' : '만료됨'); }
+    } else add('상태', '토큰 없음');
+  }
+  setInterval(() => { if (S.tokens.access) renderTokens(); }, 5000);
+
+  async function refreshNow() {
+    if (!S.tokens.refresh) return false;
+    const r = await rawFetch('POST', '/api/v1/tokens/refresh', { refresh_token: S.tokens.refresh }, null, { quiet: false, label: '자동 갱신' });
+    if (r.ok && r.json?.data?.access_token) { setTokens(r.json.data.access_token, r.json.data.refresh_token); return true; }
+    return false;
+  }
+  async function ensureFresh() {
+    if ($('#autoRefresh').checked && S.tokens.access && S.tokens.refresh) {
+      const c = claims(S.tokens.access);
+      if (c?.exp && c.exp - Math.floor(Date.now() / 1000) < 30) await refreshNow();
+    }
+  }
+  function authHeader(auth) {
+    const mode = $('#authMode').value;
+    if (mode === 'none') return null;
+    if (mode === 'custom') { const v = $('#authCustom').value.trim(); return v ? 'Bearer ' + v : null; }
+    return S.tokens.access ? 'Bearer ' + S.tokens.access : null;
+  }
+
+  // ───────── HTTP ─────────
+  async function rawFetch(method, path, body, query, opt = {}) {
+    let url = base() + path;
+    if (query && Object.keys(query).length) url += '?' + new URLSearchParams(query).toString();
+    const headers = { Accept: 'application/json' };
+    const a = opt.noAuth ? null : authHeader();
+    if (a) headers.Authorization = a;
+    const init = { method, headers };
+    if (body !== undefined && body !== null && method !== 'GET' && method !== 'HEAD') {
+      if (typeof body === 'string' && opt.rawBody) { init.body = body; } else { init.body = JSON.stringify(body); }
+      headers['Content-Type'] = opt.contentType || 'application/json';
+    }
+    const t0 = performance.now();
+    const rec = { id: ++S.seq, at: new Date(), label: opt.label || '', method, url, reqHeaders: { ...headers }, reqBody: init.body ?? null };
+    try {
+      const res = await fetch(url, init);
+      const text = await res.text();
+      rec.ms = Math.round(performance.now() - t0);
+      rec.status = res.status; rec.statusText = res.statusText;
+      rec.resHeaders = [...res.headers.entries()];
+      rec.text = text;
+      try { rec.json = text ? JSON.parse(text) : null; } catch { rec.json = null; }
+      rec.ok = res.ok;
+    } catch (err) {
+      rec.ms = Math.round(performance.now() - t0);
+      rec.status = 0; rec.error = String(err); rec.text = ''; rec.ok = false; rec.resHeaders = [];
+    }
+    pushHistory(rec);
+    if (!opt.quiet) showResponse(rec);
+    return rec;
+  }
+
+  function curlOf(rec) {
+    const parts = ['curl -sS -i', '-X ' + rec.method, `'${rec.url}'`];
+    for (const [k, v] of Object.entries(rec.reqHeaders)) parts.push(`-H '${k}: ${v}'`);
+    if (rec.reqBody) parts.push(`--data '${String(rec.reqBody).replace(/'/g, `'\\''`)}'`);
+    return parts.join(' \\\n  ');
+  }
+  const redact = (s) => String(s).replace(/("(?:password|current_password|refresh_token)"\s*:\s*")[^"]*(")/g, '$1•••$2');
+
+  function showResponse(rec) {
+    S.last = rec;
+    const st = $('#respStatus');
+    st.textContent = '';
+    st.append(el('span', { class: 'badge s' + String(rec.status)[0], text: rec.status ? `${rec.status} ${rec.statusText}` : '네트워크 오류' }));
+    const meta = [`${rec.method} ${rec.url}`, `${rec.ms} ms`];
+    if (rec.error) meta.push(rec.error + ' (CORS/네트워크/서버 다운 가능)');
+    $('#respMeta').textContent = meta.join(' · ');
+    let body = rec.text;
+    if (rec.json !== null && rec.json !== undefined) body = JSON.stringify(rec.json, null, 2);
+    else if (!rec.text && rec.status) body = '(본문 없음)';
+    $('#respBody').textContent = body;
+    $('#respHeaders').textContent = rec.resHeaders.map(([k, v]) => `${k}: ${v}`).join('\n') || '—';
+    $('#respReq').textContent = redact(curlOf(rec));
+  }
+
+  function pushHistory(rec) {
+    S.history.unshift(rec);
+    if (S.history.length > 60) S.history.pop();
+    const box = $('#hist'); box.textContent = '';
+    for (const r of S.history) {
+      const b = el('button', { type: 'button', onclick: () => showResponse(r) },
+        el('span', { class: 'badge s' + String(r.status)[0], text: r.status || 'ERR' }),
+        el('span', { class: 'm ' + r.method, text: r.method }),
+        el('span', { class: 'p', text: (r.label ? r.label + ' · ' : '') + r.url.replace(base(), '') }),
+        el('span', { class: 't', text: `${r.ms}ms · ${r.at.toLocaleTimeString()}` }));
+      box.append(b);
+    }
+  }
+
+  // ───────── 폼 ─────────
+  const randomEmail = () => `tester+${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}@example.com`;
+
+  function sharedGet(f) {
+    if (!f.share) return undefined;
+    if (f.share === 'password') return pw.password || undefined;
+    return S.shared[f.share];
+  }
+  function sharedSet(f, v) {
+    if (!f.share) return;
+    if (f.share === 'password') { pw.password = v; return; }
+    S.shared[f.share] = v; store.set('shared', S.shared);
+  }
+
+  function renderNav() {
+    const nav = $('#nav'); nav.textContent = '';
+    for (const g of EPS) {
+      nav.append(el('h3', { text: g.group }));
+      for (const ep of g.items) {
+        const lock = ep.auth === 'operator' ? '운영자' : ep.auth === 'user' ? '로그인' : '';
+        nav.append(el('button', { type: 'button', 'data-id': ep.id, onclick: () => select(ep.id) },
+          el('span', { class: 'm ' + ep.m, text: ep.m }),
+          el('span', { class: 'path', text: ep.raw ? 'Raw 요청' : ep.path }),
+          lock ? el('span', { class: 'lock', text: lock }) : null));
+      }
+    }
+  }
+
+  function inputFor(ep, f) {
+    const id = `f_${ep.id}_${f.name}`;
+    let inp;
+    if (f.type === 'select') {
+      inp = el('select', { id, name: f.name });
+      for (const o of f.opts) inp.append(el('option', { value: o, text: o === '' ? '(미전송)' : o }));
+    } else if (f.type === 'json') {
+      inp = el('textarea', { id, name: f.name, spellcheck: 'false' });
+    } else if (f.type === 'check') {
+      inp = el('input', { id, name: f.name, type: 'checkbox' });
+    } else {
+      inp = el('input', { id, name: f.name, type: f.type === 'number' ? 'number' : f.type, autocomplete: 'off', spellcheck: 'false' });
+    }
+    let v = sharedGet(f);
+    if (f.fill === 'refresh') v = S.tokens.refresh || undefined;
+    if (v === undefined || v === '') v = f.def;
+    if (f.type === 'check') inp.checked = v === true;
+    else if (v !== undefined) inp.value = String(v);
+    return inp;
+  }
+
+  function select(id) {
+    const ep = FLAT.find(e => e.id === id) || FLAT[0];
+    S.ep = ep; store.set('ep', ep.id);
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.id === ep.id));
+    if (location.hash !== '#' + ep.id) history.replaceState(null, '', '#' + ep.id);
+    ep.raw ? renderRaw(ep) : renderForm(ep);
+  }
+
+  function authNote(ep) {
+    if (ep.auth === 'operator') return '운영자(role=1) 액세스 토큰 필요 — 일반 회원 토큰이면 403.';
+    if (ep.auth === 'user') return '액세스 토큰 필요 — 없거나 만료면 401.';
+    return '인증 불필요 (공개 경로).';
+  }
+
+  function renderForm(ep) {
+    const card = $('#formCard'); card.textContent = '';
+    card.append(el('h2', {}, el('span', { class: 'm ' + ep.m, text: ep.m }), el('code', { text: ep.path }), el('span', { text: ' ' + ep.title })));
+    card.append(el('p', { class: 'desc', text: ep.desc }), el('p', { class: 'note', text: authNote(ep) }));
+    const form = el('form', { autocomplete: 'off' });
+    const inputs = {};
+    for (const f of ep.fields) {
+      const inp = inputFor(ep, f);
+      inputs[f.name] = inp;
+      if (f.type === 'check') {
+        form.append(el('div', { class: 'field' }, el('label', { class: 'check' }, inp, el('span', {}, f.label, f.req ? el('span', { class: 'req', text: ' *' }) : null))));
+      } else {
+        const lab = el('label', { for: inp.id }, el('b', { text: f.name }), f.label !== f.name ? el('span', { text: f.label }) : null, f.req ? el('span', { class: 'req', text: '*' }) : null, f.in && f.in !== 'body' ? el('span', { class: 'tag', text: f.in }) : null);
+        const wrap = el('div', { class: 'field' }, lab, inp);
+        if (f.emptyToggle) {
+          const t = el('input', { type: 'checkbox', id: inp.id + '_empty' });
+          t.addEventListener('change', () => { inp.disabled = t.checked; });
+          wrap.append(el('label', { class: 'check', for: t.id, style: 'margin-top:4px;font-size:12px' }, t, '빈 문자열 전송 (값 삭제)'));
+          inputs[f.name + '__empty'] = t;
+        }
+        if (f.hint) wrap.append(el('div', { class: 'note', text: f.hint }));
+        form.append(wrap);
+      }
+      inp.addEventListener('input', () => { if (f.type !== 'check') sharedSet(f, inp.value); });
+    }
+    // 소속 변경 → 프로필 예시
+    if (inputs.affiliation && inputs.profile && (ep.id === 'register' || ep.id === 'operatorCreate')) {
+      const apply = () => { inputs.profile.value = JSON.stringify(PROFILE_SAMPLE[inputs.affiliation.value] || {}, null, 2); };
+      inputs.affiliation.addEventListener('change', apply);
+      apply();
+    }
+    const row = el('div', { class: 'row' });
+    const send = el('button', { class: 'btn', type: 'submit', text: '요청 보내기' });
+    row.append(send);
+    if (ep.tools?.includes('randomEmail')) row.append(el('button', { class: 'ghost', type: 'button', text: '랜덤 이메일', onclick: () => { inputs.email.value = randomEmail(); sharedSet({ share: 'email' }, inputs.email.value); } }));
+    if (ep.id === 'login') row.append(el('button', { class: 'ghost', type: 'button', text: '비밀번호 = 샘플', onclick: () => { inputs.password.value = SAMPLE_PW; pw.password = SAMPLE_PW; } }));
+    form.append(row);
+    if (ep.id === 'register' && !inputs.email.value) inputs.email.value = randomEmail();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      let built;
+      try { built = collect(ep, inputs); } catch (err) { toast(err.message); return; }
+      if (ep.confirm && !window.confirm(ep.confirm)) return;
+      send.disabled = true;
+      try {
+        if (ep.auth !== 'none') await ensureFresh();
+        const rec = await rawFetch(ep.m, built.path, built.body, built.query, { label: ep.title });
+        afterRequest(ep, rec);
+      } finally { send.disabled = false; }
+    });
+    card.append(form);
+  }
+
+  function collect(ep, inputs) {
+    let path = ep.path; const body = {}; const query = {};
+    for (const f of ep.fields) {
+      const inp = inputs[f.name];
+      let val;
+      if (f.type === 'check') val = inp.checked;
+      else {
+        const raw = inp.value;
+        if (inputs[f.name + '__empty']?.checked) val = '';
+        else if (raw === '' || raw == null) { if (f.req) throw new Error(`${f.name} 은(는) 필수 입력입니다`); continue; }
+        else if (f.type === 'json') { try { val = JSON.parse(raw); } catch { throw new Error(`${f.name}: JSON 형식이 올바르지 않습니다`); } }
+        else if (f.type === 'number') val = f.in === 'query' || f.in === 'path' ? raw : Number(raw);
+        else if (f.cast === 'int') val = Number(raw);
+        else if (f.type === 'select' && (raw === 'true' || raw === 'false') && f.in !== 'query') val = raw === 'true';
+        else if (f.type === 'select' && f.name === 'role' && f.in !== 'query') val = Number(raw);
+        else val = raw;
+      }
+      if (f.in === 'path') path = path.replace(`{${f.name}}`, encodeURIComponent(String(val)));
+      else if (f.in === 'query') query[f.name] = String(val);
+      else body[f.name] = val;
+    }
+    return { path, body: ep.m === 'GET' ? undefined : body, query };
+  }
+
+  function afterRequest(ep, rec) {
+    if (ep.onOk === 'saveTokens' && rec.ok && rec.json?.data?.access_token) {
+      setTokens(rec.json.data.access_token, rec.json.data.refresh_token);
+      toast('토큰을 저장했습니다');
+      document.querySelectorAll('input[name=refresh_token]').forEach(i => { if (!i.value) i.value = S.tokens.refresh; });
+    }
+    if (ep.onOk === 'clearRefresh' && rec.ok) { setTokens(S.tokens.access, ''); toast('리프레시 토큰을 폐기했습니다'); }
+    if (ep.id === 'register' && rec.ok && rec.json?.data?.id) { S.shared.userId = rec.json.data.id; store.set('shared', S.shared); }
+    if (ep.id === 'meDelete' && rec.ok) setTokens('', '');
+  }
+
+  // ───────── Raw ─────────
+  function renderRaw(ep) {
+    const card = $('#formCard'); card.textContent = '';
+    card.append(el('h2', { text: ep.title }), el('p', { class: 'desc', text: ep.desc }));
+    const method = el('select', { id: 'rawMethod' }); for (const m of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) method.append(el('option', { value: m, text: m }));
+    const path = el('input', { type: 'text', id: 'rawPath', value: store.get('rawPath', '/api/v1/me'), spellcheck: 'false' });
+    const ctype = el('select', { id: 'rawCt' }); for (const c of ['application/json', 'application/x-www-form-urlencoded', 'text/plain']) ctype.append(el('option', { value: c, text: c }));
+    const body = el('textarea', { id: 'rawBody', spellcheck: 'false', placeholder: '{"key":"value"}' });
+    body.value = store.get('rawBody', '');
+    const count = el('input', { type: 'number', id: 'rawCount', value: '1', min: '1', max: '500' });
+    const noAuth = el('input', { type: 'checkbox', id: 'rawNoAuth' });
+    const sum = el('pre', { class: 'out hidden', id: 'rawSum' });
+    method.value = store.get('rawMethod', 'GET');
+    const send = el('button', { class: 'btn', type: 'submit', text: '보내기' });
+    const form = el('form', {},
+      el('div', { class: 'row' }, el('div', { class: 'field', style: 'width:110px' }, el('label', { for: 'rawMethod', text: 'method' }), method), el('div', { class: 'field', style: 'flex:1;min-width:200px' }, el('label', { for: 'rawPath', text: 'path (쿼리스트링 포함 가능)' }), path)),
+      el('div', { class: 'field' }, el('label', { for: 'rawCt', text: 'Content-Type' }), ctype),
+      el('div', { class: 'field' }, el('label', { for: 'rawBody', text: '본문 (그대로 전송)' }), body),
+      el('div', { class: 'row' }, el('div', { class: 'field', style: 'width:140px' }, el('label', { for: 'rawCount', text: '반복 횟수 (순차)' }), count),
+        el('label', { class: 'check', for: 'rawNoAuth' }, noAuth, '이 요청만 Authorization 생략')),
+      el('div', { class: 'row' }, send),
+      el('p', { class: 'note', text: '반복 횟수가 2 이상이면 상태코드별 집계를 아래에 표시합니다. 인증 계열(POST /api/v1/tokens 등)은 IP 당 분당 한도가 더 엄격합니다. health 는 한도 대상이 아닙니다.' }),
+      sum);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      store.set('rawPath', path.value); store.set('rawBody', body.value); store.set('rawMethod', method.value);
+      send.disabled = true; sum.classList.add('hidden');
+      try {
+        await ensureFresh();
+        const n = Math.max(1, Math.min(500, Number(count.value) || 1));
+        const tally = {}; let first429 = null, last = null;
+        for (let i = 1; i <= n; i++) {
+          last = await rawFetch(method.value, path.value.startsWith('/') ? path.value : '/' + path.value, body.value === '' ? null : body.value, null,
+            { rawBody: true, contentType: ctype.value, noAuth: noAuth.checked, label: n > 1 ? `#${i}` : 'raw', quiet: n > 1 && i < n });
+          tally[last.status] = (tally[last.status] || 0) + 1;
+          if (last.status === 429 && first429 === null) first429 = i;
+        }
+        if (n > 1) {
+          sum.textContent = `총 ${n}회\n` + Object.entries(tally).map(([k, v]) => `  ${k || 'ERR'}: ${v}회`).join('\n') + (first429 ? `\n첫 429 는 ${first429}번째 요청` : '\n429 없음');
+          sum.classList.remove('hidden');
+          showResponse(last);
+        }
+      } finally { send.disabled = false; }
+    });
+    card.append(form);
+  }
+
+  // ───────── 초기화 ─────────
+  function init() {
+    $('#base').value = store.get('base', location.origin);
+    $('#base').addEventListener('change', () => store.set('base', $('#base').value.trim()));
+    $('#authMode').value = store.get('authMode', 'stored');
+    $('#authMode').addEventListener('change', () => { store.set('authMode', $('#authMode').value); $('#authCustom').classList.toggle('hidden', $('#authMode').value !== 'custom'); });
+    $('#authCustom').classList.toggle('hidden', $('#authMode').value !== 'custom');
+    $('#autoRefresh').checked = store.get('autoRefresh', true);
+    $('#autoRefresh').addEventListener('change', () => store.set('autoRefresh', $('#autoRefresh').checked));
+
+    const theme = local.get('theme');
+    if (theme) document.documentElement.dataset.theme = theme;
+    $('#themeBtn').addEventListener('click', () => {
+      const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next; local.set('theme', next);
+    });
+
+    document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+      $('#respBody').classList.toggle('hidden', b.dataset.tab !== 'body');
+      $('#respHeaders').classList.toggle('hidden', b.dataset.tab !== 'headers');
+      $('#respReq').classList.toggle('hidden', b.dataset.tab !== 'req');
+    }));
+    $('#copyCurl').addEventListener('click', () => S.last ? copy(redact(curlOf(S.last)), 'cURL 을 복사했습니다 (비밀번호 가림)') : toast('요청 기록이 없습니다'));
+    $('#copyBody').addEventListener('click', () => S.last ? copy(S.last.text || '') : toast('요청 기록이 없습니다'));
+    $('#tokClear').addEventListener('click', () => { setTokens('', ''); toast('토큰을 비웠습니다'); });
+    $('#tokManual').addEventListener('click', () => {
+      const a = window.prompt('access_token (비우면 유지)', S.tokens.access); if (a === null) return;
+      const r = window.prompt('refresh_token (비우면 유지)', S.tokens.refresh); if (r === null) return;
+      setTokens(a.trim(), r.trim());
+    });
+    $('#histClear').addEventListener('click', () => { S.history = []; $('#hist').textContent = ''; });
+
+    renderNav(); renderTokens();
+    const fromHash = location.hash.slice(1);
+    select(FLAT.some(e => e.id === fromHash) ? fromHash : store.get('ep', 'health'));
+    window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (FLAT.some(e => e.id === h) && h !== S.ep.id) select(h); });
+  }
+  init();
+})();
+</script>
+</body>
+</html>

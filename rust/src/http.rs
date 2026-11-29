@@ -30,6 +30,7 @@ use crate::service::{self, LoginContext, TokenPair};
 use crate::state::SharedState;
 
 const OPENAPI_JSON: &str = include_str!("../static/openapi.json");
+const PLAYGROUND_HTML: &str = include_str!("../static/playground.html");
 
 /// 고정 응답 본문 — 요청마다 직렬화하지 않고 정적 바이트를 그대로 보낸다
 const HEALTH_BODY: &[u8] =
@@ -37,8 +38,9 @@ const HEALTH_BODY: &[u8] =
 const LOG_ACCEPTED_BODY: &[u8] = br#"{"status":"success","data":{"accepted":true}}"#;
 
 /// 인증 없이 접근 가능한 (method, path) — PHP JwtAuthMiddleware::PUBLIC_ROUTES
-const PUBLIC_ROUTES: [(&str, &str); 12] = [
+const PUBLIC_ROUTES: [(&str, &str); 13] = [
     ("GET", "/health"),
+    ("GET", "/playground"),
     ("POST", "/api/v1/tokens"),
     ("POST", "/api/v1/tokens/refresh"),
     ("DELETE", "/api/v1/tokens"),
@@ -64,6 +66,7 @@ const SENSITIVE_ROUTES: [(&str, &str); 5] = [
 pub fn router(state: SharedState) -> Router {
     Router::new()
         .route("/health", get(health))
+        .route("/playground", get(playground))
         .route("/api/docs", get(docs_ui))
         .route("/api/v1/openapi.json", get(docs_spec))
         .route("/.well-known/jwks.json", get(jwks))
@@ -363,6 +366,23 @@ fn raw_response(
 
 async fn docs_spec() -> Response {
     raw_response(OPENAPI_JSON, "application/json; charset=utf-8", "no-store")
+}
+
+/// API 테스트 콘솔 — 모든 엔드포인트를 브라우저에서 호출해 볼 수 있는 단일 HTML (`/playground`).
+/// 같은 오리진의 API 를 부르므로 CORS 와 무관하게 동작한다.
+async fn playground() -> Response {
+    let mut res = raw_response(PLAYGROUND_HTML, "text/html; charset=utf-8", "no-store");
+    let h = res.headers_mut();
+    h.insert(
+        "x-robots-tag",
+        HeaderValue::from_static("noindex, nofollow"),
+    );
+    h.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    res
 }
 
 async fn docs_ui() -> Response {

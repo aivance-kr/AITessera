@@ -30,6 +30,7 @@ use crate::service::{self, LoginContext, TokenPair};
 use crate::state::SharedState;
 
 const OPENAPI_JSON: &str = include_str!("../static/openapi.json");
+const APP_HTML: &str = include_str!("../static/app.html");
 
 /// 고정 응답 본문 — 요청마다 직렬화하지 않고 정적 바이트를 그대로 보낸다
 const HEALTH_BODY: &[u8] =
@@ -64,6 +65,12 @@ const SENSITIVE_ROUTES: [(&str, &str); 5] = [
 pub fn router(state: SharedState) -> Router {
     Router::new()
         .route("/health", get(health))
+        .route("/", get(landing))
+        .route("/robots.txt", get(robots_txt))
+        .route("/sitemap.xml", get(sitemap_xml))
+        .route("/llms.txt", get(llms_txt))
+        .route("/app", get(web_app))
+        .route("/app/{*path}", get(web_app))
         .route("/api/docs", get(docs_ui))
         .route("/api/v1/openapi.json", get(docs_spec))
         .route("/.well-known/jwks.json", get(jwks))
@@ -134,7 +141,7 @@ async fn cors(req: Request, next: Next) -> Response {
 async fn rate_limit(State(state): State<SharedState>, req: Request, next: Next) -> Response {
     // 경로·메서드는 빌려서 비교만 한다 (요청마다 String 복사 없음)
     let path = req.uri().path();
-    if path == "/health" {
+    if path == "/health" || (req.method() == Method::GET && is_static_page(path)) {
         return next.run(req).await;
     }
     let method = req.method().as_str();
@@ -171,6 +178,7 @@ async fn jwt_auth(State(state): State<SharedState>, mut req: Request, next: Next
     if PUBLIC_ROUTES
         .iter()
         .any(|(m, p)| *m == method && *p == path)
+        || (method == "GET" && is_static_page(path))
     {
         return next.run(req).await;
     }
@@ -203,6 +211,16 @@ async fn method_not_allowed(req: Request, next: Next) -> Response {
         };
     }
     res
+}
+
+/// 회원 사이트 정적 HTML 경로
+fn is_app_path(path: &str) -> bool {
+    path == "/app" || path.starts_with("/app/")
+}
+
+/// 공개 정적 페이지 (소개 페이지·크롤러 파일·회원 사이트) — 인증·레이트 리밋 대상이 아니다
+fn is_static_page(path: &str) -> bool {
+    matches!(path, "/" | "/robots.txt" | "/sitemap.xml" | "/llms.txt") || is_app_path(path)
 }
 
 fn is_digits(s: &str) -> bool {
@@ -363,6 +381,62 @@ fn raw_response(
 
 async fn docs_spec() -> Response {
     raw_response(OPENAPI_JSON, "application/json; charset=utf-8", "no-store")
+}
+
+/// 회원 사이트(SPA) — `/app` 아래 모든 경로가 같은 HTML 을 받고, 화면 전환은 브라우저에서
+/// History API 로 처리한다. 인증 메일 링크(`APP_BASE_URL/verify-email?token=…`)도 이 경로로 열린다.
+/// 같은 오리진의 `/api/v1/*` 를 호출하므로 CORS 와 무관하다.
+async fn web_app() -> Response {
+    let mut res = raw_response(APP_HTML, "text/html; charset=utf-8", "no-store");
+    let h = res.headers_mut();
+    for (k, v) in [
+        ("x-robots-tag", "noindex, nofollow"),
+        ("x-content-type-options", "nosniff"),
+        ("x-frame-options", "DENY"),
+        ("referrer-policy", "no-referrer"),
+        (
+            "content-security-policy",
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; \
+             img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        ),
+    ] {
+        h.insert(k, HeaderValue::from_static(v));
+    }
+    res
+}
+
+/// 소개 페이지 (PHP LandingController) — 루트(`/`) 공개 HTML
+async fn landing(State(state): State<SharedState>) -> Response {
+    raw_response(
+        state.site.landing.clone(),
+        "text/html; charset=utf-8",
+        "public, max-age=300",
+    )
+}
+
+/// 크롤러 파일 (PHP SeoController)
+async fn robots_txt(State(state): State<SharedState>) -> Response {
+    raw_response(
+        state.site.robots.clone(),
+        "text/plain; charset=utf-8",
+        "public, max-age=3600",
+    )
+}
+
+async fn sitemap_xml(State(state): State<SharedState>) -> Response {
+    raw_response(
+        state.site.sitemap.clone(),
+        "application/xml; charset=utf-8",
+        "public, max-age=3600",
+    )
+}
+
+async fn llms_txt(State(state): State<SharedState>) -> Response {
+    raw_response(
+        state.site.llms.clone(),
+        "text/plain; charset=utf-8",
+        "public, max-age=3600",
+    )
 }
 
 async fn docs_ui() -> Response {
@@ -633,6 +707,30 @@ mod tests {
 
     fn ip(s: &str) -> IpAddr {
         s.parse().unwrap()
+    }
+
+    #[test]
+    fn app_경로만_정적_사이트로_판정한다() {
+        assert!(is_app_path("/app"));
+        assert!(is_app_path("/app/verify-email"));
+        assert!(!is_app_path("/application"));
+        assert!(!is_app_path("/api/v1/me"));
+    }
+
+    #[test]
+    fn 소개_페이지와_크롤러_파일은_공개_정적_경로다() {
+        for p in [
+            "/",
+            "/robots.txt",
+            "/sitemap.xml",
+            "/llms.txt",
+            "/app",
+            "/app/login",
+        ] {
+            assert!(is_static_page(p), "{p}");
+        }
+        assert!(!is_static_page("/api/v1/users"));
+        assert!(!is_static_page("/index.php"));
     }
 
     #[test]

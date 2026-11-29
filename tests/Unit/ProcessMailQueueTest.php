@@ -40,7 +40,7 @@ final class ProcessMailQueueTest extends TestCase
     {
         $mailer = $this->createMock(MailerInterface::class);
         $mailer->expects(self::once())->method('sendEmailVerification')
-            ->with('user@aivance.test', 'http://localhost:9300/verify-email?token=abc123');
+            ->with('user@aivance.test', 'http://localhost:9300/app/verify-email?token=abc123');
 
         $this->worker($mailer)->dispatch([
             'type' => 'email_verification',

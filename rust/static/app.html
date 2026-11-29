@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AITessera 계정</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M8 10h16M16 10v14' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f4f6fb; --panel: #fff; --soft: #eef1f8; --line: #dfe4ee; --text: #19202e; --muted: #667085;
+  --accent: #3b5bdb; --accent-h: #2f4bc0; --on-accent: #fff; --ok: #12805c; --ok-bg: #e3f6ee; --warn: #9a6200; --warn-bg: #fff3d6;
+  --err: #c92a2a; --err-bg: #fdeaea; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f131b; --panel: #171c27; --soft: #1f2634; --line: #2b3446; --text: #e8ebf2; --muted: #9aa4b6;
+    --accent: #7c93ff; --accent-h: #96a8ff; --on-accent: #0c1022; --ok: #4cc38a; --ok-bg: #12301f; --warn: #f0b04a; --warn-bg: #33270d;
+    --err: #ff8080; --err-bg: #3a1717; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--text); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Noto Sans KR", sans-serif; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+button, input, select { font: inherit; color: inherit; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+.top { background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.top-in { max-width: 1040px; margin: 0 auto; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 20px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); } .brand:hover { text-decoration: none; }
+.brand i { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; }
+.brand svg { width: 16px; height: 16px; }
+.menu { display: flex; gap: 4px; flex: 1; }
+.menu a { padding: 6px 12px; border-radius: 6px; color: var(--muted); font-weight: 500; }
+.menu a:hover { background: var(--soft); text-decoration: none; } .menu a.on { color: var(--text); background: var(--soft); }
+.who { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.who b { color: var(--text); font-weight: 600; }
+
+main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 64px; }
+.auth { max-width: 440px; margin: 28px auto 0; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 0 0 12px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 22px; margin-bottom: 18px; }
+.card.danger { border-color: color-mix(in srgb, var(--err) 40%, var(--line)); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.grid .full { grid-column: 1 / -1; }
+.field { margin-bottom: 14px; min-width: 0; }
+.field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+.field .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], select {
+  width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; min-height: 40px;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+input[readonly], input:disabled { background: var(--soft); color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin-bottom: 8px; cursor: pointer; }
+.check input { margin-top: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 9px 18px; min-height: 40px; font-weight: 600; cursor: pointer; }
+.btn:hover { background: var(--accent-h); } .btn:disabled { opacity: .55; cursor: wait; }
+.btn.block { width: 100%; }
+.btn.line { background: transparent; color: var(--text); border: 1px solid var(--line); } .btn.line:hover { background: var(--soft); }
+.btn.dg { background: var(--err); color: #fff; } .btn.sm { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sp { flex: 1; }
+.alert { border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 14px; }
+.alert.err { background: var(--err-bg); color: var(--err); } .alert.ok { background: var(--ok-bg); color: var(--ok); } .alert.warn { background: var(--warn-bg); color: var(--warn); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--soft); color: var(--muted); }
+.pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.warn { background: var(--warn-bg); color: var(--warn); } .pill.err { background: var(--err-bg); color: var(--err); }
+.foot { text-align: center; color: var(--muted); margin-top: 16px; font-size: 14px; }
+dl.kv { display: grid; grid-template-columns: 130px 1fr; gap: 10px 16px; margin: 0; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; word-break: break-all; }
+.avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 22px; font-weight: 700; flex: none; }
+.pw { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12.5px; color: var(--muted); display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.pw li::before { content: "○ "; } .pw li.y { color: var(--ok); } .pw li.y::before { content: "● "; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+tbody tr { cursor: pointer; } tbody tr:hover { background: var(--soft); }
+.scroll { overflow-x: auto; }
+.tok { background: var(--soft); border-radius: 8px; padding: 10px 12px; word-break: break-all; max-height: 92px; overflow: auto; }
+.spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -3px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 8px; opacity: 0; transition: .2s; pointer-events: none; z-index: 20; }
+.toast.show { opacity: .96; transform: translateX(-50%); }
+@media (max-width: 720px) {
+  .grid { grid-template-columns: minmax(0, 1fr); } dl.kv { grid-template-columns: 100px 1fr; }
+  .top-in { gap: 8px; } .who span.nm { display: none; } .pw { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in" id="top"></div></header>
+<main id="view"></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+(() => {
+  const BASE = '/app';
+  const API = location.origin;
+
+  // ───────── 유틸 ─────────
+  const $ = (s, r = document) => r.querySelector(s);
+  const h = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    return n;
+  };
+  const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); };
+  // 데모 사이트 체험용 계정 — 소개 페이지(/)에도 공개되어 있다
+  const DEMO = { email: 'admin@aivance.test', password: 'password1234!', affiliation: 'aivance' };
+  const AFF = { aicura: 'AIcura', aicopia: 'AIcopia', aicreo: 'AIcreo', aivance: 'AIvance', ailicet: 'AIlicet' };
+  const ROLE = { 1: '운영자', 2: '대리점', 3: '일반회원' };
+  const NAME_LABEL = { aicura: '사용자 이름', aicopia: '닉네임', aicreo: '닉네임' };
+  const b64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+  const jwtParts = (t) => { try { const [a, b] = t.split('.'); const td = new TextDecoder(); return { header: JSON.parse(td.decode(b64u(a))), payload: JSON.parse(td.decode(b64u(b))) }; } catch { return null; } };
+  const now = () => Math.floor(Date.now() / 1000);
+
+  // ───────── 세션/토큰 ─────────
+  const KEY = 'aitessera.session';
+  const S = { tokens: null, remember: false, user: null, refreshing: null };
+  const safe = (fn, d) => { try { return fn(); } catch { return d; } };
+  function loadSession() {
+    for (const [st, rem] of [[localStorage, true], [sessionStorage, false]]) {
+      const v = safe(() => JSON.parse(st.getItem(KEY)), null);
+      if (v && v.access && v.refresh) { S.tokens = v; S.remember = rem; return; }
+    }
+  }
+  function saveSession(pair, remember = S.remember) {
+    S.tokens = { access: pair.access_token, refresh: pair.refresh_token }; S.remember = remember;
+    safe(() => { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); (remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(S.tokens)); });
+  }
+  function clearSession() {
+    S.tokens = null; S.user = null;
+    safe(() => { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); });
+  }
+
+  class ApiError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
+
+  async function http(method, path, { body, query, token } = {}) {
+    let url = API + path;
+    if (query) { const q = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== '' && v != null)).toString(); if (q) url += '?' + q; }
+    const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const init = { method, headers };
+    if (body !== undefined) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch(url, init); } catch { throw new ApiError(0, 'NETWORK', '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'); }
+    const text = await res.text();
+    let json = null; try { json = text ? JSON.parse(text) : null; } catch { /* 비JSON */ }
+    if (!res.ok) throw new ApiError(res.status, json?.code || 'ERROR', json?.message || `요청에 실패했습니다 (${res.status})`);
+    return json;
+  }
+
+  function refreshTokens() {
+    if (!S.tokens) return Promise.reject(new ApiError(401, 'UNAUTHORIZED', '로그인이 필요합니다.'));
+    S.refreshing ??= http('POST', '/api/v1/tokens/refresh', { body: { refresh_token: S.tokens.refresh } })
+      .then(r => { saveSession(r.data); render.topbar(); })
+      .catch(e => { if (e.status === 401 || e.status === 403 || e.status === 422) { clearSession(); } throw e; })
+      .finally(() => { S.refreshing = null; });
+    return S.refreshing;
+  }
+
+  async function api(method, path, opt = {}) {
+    if (!S.tokens) throw new ApiError(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
+    const c = jwtParts(S.tokens.access)?.payload;
+    if (!c || c.exp - now() < 30) await refreshTokens();
+    try { return await http(method, path, { ...opt, token: S.tokens.access }); }
+    catch (e) {
+      if (e.status === 401 && ['TOKEN_EXPIRED', 'INVALID_TOKEN', 'UNAUTHORIZED'].includes(e.code) && S.tokens) {
+        await refreshTokens();
+        return await http(method, path, { ...opt, token: S.tokens.access });
+      }
+      throw e;
+    }
+  }
+  const sessionLost = (e) => e.status === 401 && !S.tokens;
+
+  // ───────── 라우터 ─────────
+  const routes = [];
+  const route = (re, fn, opt = {}) => routes.push({ re, fn, ...opt });
+  function go(path, replace = false) { history[replace ? 'replaceState' : 'pushState'](null, '', BASE + path); run(); }
+  function currentPath() { let p = location.pathname; if (p.startsWith(BASE)) p = p.slice(BASE.length); return (p || '/').replace(/\/+$/, '') || '/'; }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-go]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault(); go(a.getAttribute('data-go'));
+  });
+  const link = (path, text, cls) => h('a', { href: BASE + path, 'data-go': path, class: cls }, text);
+  window.addEventListener('popstate', run);
+
+  let runId = 0;
+  async function run() {
+    const id = ++runId, path = currentPath();
+    const r = routes.map(x => ({ x, m: path.match(x.re) })).find(o => o.m);
+    const view = $('#view');
+    if (!r) { view.replaceChildren(h('div', { class: 'auth card' }, h('h1', { text: '페이지를 찾을 수 없습니다' }), h('p', { class: 'sub' }, link(S.tokens ? '/me' : '/login', '처음으로 돌아가기')))); render.topbar(); return; }
+    if (r.x.auth && !S.tokens) { go('/login?next=' + encodeURIComponent(path), true); return; }
+    if (r.x.guest && S.tokens) { go('/me', true); return; }
+    document.title = (r.x.title ? r.x.title + ' · ' : '') + 'AITessera';
+    view.replaceChildren(h('p', { class: 'foot' }, h('span', { class: 'spin' }), ' 불러오는 중…'));
+    try {
+      if (r.x.auth && !S.user) await loadUser();
+      render.topbar();
+      if (r.x.op && S.user.role !== 1) { view.replaceChildren(h('div', { class: 'auth card' }, h('h1', { text: '접근 권한이 없습니다' }), h('p', { class: 'sub', text: '운영자 계정만 볼 수 있는 페이지입니다.' }))); return; }
+      const node = await r.x.fn(r.m);
+      if (id === runId) { view.replaceChildren(node); window.scrollTo(0, 0); }
+    } catch (e) {
+      if (id !== runId) return;
+      if (sessionLost(e) || !S.tokens && r.x.auth) { go('/login?next=' + encodeURIComponent(path), true); return; }
+      view.replaceChildren(h('div', { class: 'auth card' }, h('div', { class: 'alert err', text: e.message }), h('button', { class: 'btn line', onclick: run, text: '다시 시도' })));
+    }
+  }
+  async function loadUser() { S.user = (await api('GET', '/api/v1/me')).data; }
+
+  // ───────── 폼 도우미 ─────────
+  function field(o) {
+    const id = 'f_' + o.name + Math.random().toString(36).slice(2, 6);
+    let inp;
+    if (o.opts) { inp = h('select', { id, name: o.name }); for (const [v, t] of o.opts) inp.append(h('option', { value: v, text: t })); }
+    else inp = h('input', { id, name: o.name, type: o.type || 'text', autocomplete: o.ac || 'off', required: o.req, readonly: o.ro, placeholder: o.ph, min: o.min, maxlength: o.max });
+    if (o.value != null) inp.value = o.value;
+    const wrap = h('div', { class: 'field' + (o.full ? ' full' : '') }, h('label', { for: id, text: o.label }), inp, o.hint ? h('div', { class: 'hint', text: o.hint }) : null);
+    return { wrap, inp };
+  }
+  function check(name, label, checked) { const inp = h('input', { type: 'checkbox', name }); inp.checked = !!checked; return { wrap: h('label', { class: 'check' }, inp, h('span', { text: label })), inp }; }
+  function alertBox() { const box = h('div'); return { box, set(msg, kind = 'err') { box.replaceChildren(msg ? h('div', { class: 'alert ' + kind, role: 'alert' }, msg) : ''); } }; }
+  async function submit(btn, al, fn) {
+    const label = btn.textContent; btn.disabled = true; btn.textContent = '처리 중…'; al.set('');
+    try { await fn(); } catch (e) { if (!sessionLost(e)) al.set(e.message); else go('/login', true); } finally { btn.disabled = false; btn.textContent = label; }
+  }
+  const PW_RULES = [['10자 이상', v => [...v].length >= 10], ['영문자 포함', v => /[A-Za-z]/.test(v)], ['숫자 포함', v => /\d/.test(v)], ['특수문자 포함', v => /[^A-Za-z0-9]/.test(v)]];
+  function pwChecklist(inp) {
+    const items = PW_RULES.map(([t]) => h('li', { text: t })); const ul = h('ul', { class: 'pw' }, items);
+    const upd = () => PW_RULES.forEach(([, f], i) => items[i].classList.toggle('y', f(inp.value)));
+    inp.addEventListener('input', upd); upd(); return ul;
+  }
+
+  // 소속별 프로필 입력
+  const GENDERS = [['', '선택 안 함'], ['female', '여성'], ['male', '남성'], ['other', '기타']];
+  const PROFILE = {
+    aicura: [{ k: 'age', label: '나이', type: 'number', int: true }, { k: 'sex', label: '성별', opts: [['', '선택 안 함'], ['M', '남성'], ['F', '여성']] }, { k: 'where_from', label: '출신/거주지' }],
+    aicopia: [{ k: 'gender', label: '성별', opts: GENDERS }, { k: 'birthday', label: '생년월일', type: 'date' }, { k: 'zipcode', label: '우편번호' }, { k: 'address1', label: '주소' }, { k: 'address2', label: '상세 주소' }],
+  };
+  function profileForm(aff, values = {}) {
+    const defs = PROFILE[aff] || [];
+    const fields = defs.map(d => field({ name: 'p_' + d.k, label: d.label, type: d.type, opts: d.opts, value: values?.[d.k] ?? '', min: d.int ? 1 : undefined }));
+    return {
+      nodes: fields.map(f => f.wrap),
+      read() {
+        const out = {};
+        defs.forEach((d, i) => { const v = fields[i].inp.value.trim(); if (v !== '') out[d.k] = d.int ? Number(v) : v; });
+        return out;
+      },
+    };
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // ───────── 화면: 로그인 ─────────
+  route(/^\/(login)?$/, async () => {
+    const qs = new URLSearchParams(location.search); const al = alertBox();
+    if (qs.get('msg')) al.set(qs.get('msg'), 'ok');
+    const email = field({ name: 'email', label: '이메일', type: 'email', req: true, ac: 'username', value: qs.get('email') || '' });
+    const pw = field({ name: 'password', label: '비밀번호', type: 'password', req: true, ac: 'current-password' });
+    const aff = field({ name: 'affiliation', label: '서비스', opts: Object.entries(AFF), value: safe(() => localStorage.getItem('aitessera.aff'), '') || 'aicura' });
+    const rem = check('remember', '로그인 상태 유지', true);
+    const btn = h('button', { class: 'btn block', type: 'submit', text: '로그인' });
+    const resend = h('div');
+    // 데모 계정으로 채워 바로 로그인 — 소개 페이지의 /app/login?demo=1 링크는 자동으로 누른다
+    const demoBtn = h('button', { class: 'btn line block', type: 'button', style: 'margin-top:10px', text: '데모 계정으로 로그인' });
+    const form = h('form', { novalidate: true }, al.box, email.wrap, pw.wrap, aff.wrap, rem.wrap, btn, demoBtn);
+    demoBtn.addEventListener('click', () => { email.inp.value = DEMO.email; pw.inp.value = DEMO.password; aff.inp.value = DEMO.affiliation; form.requestSubmit(); });
+    // 라우터가 화면을 붙인 뒤에 제출해야 한다 (분리된 form 은 requestSubmit 이 무시된다)
+    if (qs.get('demo') === '1') { let tries = 0; const auto = () => { if (form.isConnected) demoBtn.click(); else if (++tries < 50) setTimeout(auto, 20); }; setTimeout(auto); }
+    form.addEventListener('submit', (e) => { e.preventDefault(); submit(btn, al, async () => {
+      resend.replaceChildren();
+      try {
+        const r = await http('POST', '/api/v1/tokens', { body: { email: email.inp.value.trim(), password: pw.inp.value, affiliation: aff.inp.value } });
+        safe(() => localStorage.setItem('aitessera.aff', aff.inp.value));
+        saveSession(r.data, rem.inp.checked); S.user = null;
+        const next = qs.get('next'); go(next && next.startsWith('/') && !next.startsWith('//') ? next : '/me', true);
+      } catch (e) {
+        if (e.code === 'EMAIL_NOT_VERIFIED') {
+          al.set(e.message, 'warn');
+          resend.replaceChildren(h('button', { class: 'btn line block', type: 'button', style: 'margin-top:10px', text: '인증 메일 다시 받기', onclick: async (ev) => {
+            ev.target.disabled = true;
+            try { await http('POST', '/api/v1/users/verify/resend', { body: { email: email.inp.value.trim(), affiliation: aff.inp.value } }); al.set('인증 메일을 발송했습니다. 메일함을 확인해 주세요.', 'ok'); } catch (er) { al.set(er.message); } finally { ev.target.disabled = false; }
+          } }));
+          return;
+        }
+        // 로그인 실패(401)는 세션 만료가 아니므로 submit() 의 재이동 처리로 넘기지 않고 여기서 보여준다
+        al.set(e.message);
+      }
+    }); });
+    return h('div', { class: 'auth' }, h('h1', { text: '로그인' }), h('p', { class: 'sub', text: 'AIvance 서비스 계정으로 로그인하세요.' }), h('div', { class: 'card' }, form, resend), h('p', { class: 'foot' }, '아직 계정이 없나요? ', link('/signup', '회원가입')));
+  }, { guest: true, title: '로그인' });
+
+  // ───────── 화면: 회원가입 ─────────
+  route(/^\/signup$/, async () => {
+    const al = alertBox();
+    const aff = field({ name: 'affiliation', label: '가입할 서비스', opts: Object.entries(AFF), value: 'aicura', full: true });
+    const email = field({ name: 'email', label: '이메일', type: 'email', req: true, ac: 'email', full: true });
+    const name = field({ name: 'name', label: NAME_LABEL.aicura, req: true, ac: 'nickname' });
+    const contact = field({ name: 'contact', label: '연락처', type: 'text', req: true, ac: 'tel', ph: '010-0000-0000' });
+    const company = field({ name: 'company', label: '회사 (선택)', ac: 'organization', full: true });
+    const pw = field({ name: 'password', label: '비밀번호', type: 'password', req: true, ac: 'new-password', full: true });
+    const pw2 = field({ name: 'password2', label: '비밀번호 확인', type: 'password', req: true, ac: 'new-password', full: true });
+    const terms = check('terms', '[필수] 이용약관에 동의합니다.'); const third = check('third', '[필수] 개인정보 제3자 제공에 동의합니다.');
+    const profBox = h('div', { class: 'grid full' }); let prof = profileForm('aicura');
+    const syncAff = () => { name.wrap.firstChild.textContent = NAME_LABEL[aff.inp.value] || '이름'; prof = profileForm(aff.inp.value); profBox.replaceChildren(...prof.nodes); profBox.style.display = prof.nodes.length ? '' : 'none'; };
+    aff.inp.addEventListener('change', syncAff); syncAff();
+    const btn = h('button', { class: 'btn block', type: 'submit', text: '가입하기' });
+    const form = h('form', { novalidate: true }, al.box, h('div', { class: 'grid' }, aff.wrap, email.wrap, name.wrap, contact.wrap, company.wrap, pw.wrap, h('div', { class: 'full' }, pwChecklist(pw.inp)), pw2.wrap, profBox), terms.wrap, third.wrap, btn);
+    const card = h('div', { class: 'card' }, form);
+    form.addEventListener('submit', (e) => { e.preventDefault(); submit(btn, al, async () => {
+      const bad = PW_RULES.find(([, f]) => !f(pw.inp.value));
+      if (bad) throw new Error('비밀번호는 10자 이상이며 영문자·숫자·특수문자를 각각 1개 이상 포함해야 합니다.');
+      if (pw.inp.value !== pw2.inp.value) throw new Error('비밀번호 확인이 일치하지 않습니다.');
+      if (!terms.inp.checked || !third.inp.checked) throw new Error('필수 약관에 모두 동의해 주세요.');
+      const body = { email: email.inp.value.trim(), password: pw.inp.value, affiliation: aff.inp.value, name: name.inp.value.trim(), contact: contact.inp.value.trim(), terms_agreed: terms.inp.checked, third_party_agreed: third.inp.checked, profile: prof.read() };
+      if (company.inp.value.trim()) body.company = company.inp.value.trim();
+      const r = await http('POST', '/api/v1/users', { body });
+      card.replaceChildren(h('h2', { text: '가입이 완료되었습니다 🎉' }), h('p', {}, h('b', { text: r.data.email }), ' 로 인증 메일을 보냈습니다. 메일의 링크를 눌러 이메일 인증을 마치면 로그인할 수 있습니다.'),
+        h('div', { class: 'row' }, link('/login?email=' + encodeURIComponent(r.data.email), '로그인 하러 가기', 'btn'), h('button', { class: 'btn line', text: '인증 메일 다시 받기', onclick: async (ev) => { ev.target.disabled = true; try { await http('POST', '/api/v1/users/verify/resend', { body: { email: r.data.email, affiliation: body.affiliation } }); toast('인증 메일을 다시 보냈습니다'); } catch (er) { toast(er.message); } finally { ev.target.disabled = false; } } })));
+    }); });
+    return h('div', { class: 'auth', style: 'max-width:640px' }, h('h1', { text: '회원가입' }), h('p', { class: 'sub', text: '서비스를 선택하고 기본 정보를 입력하세요.' }), card, h('p', { class: 'foot' }, '이미 계정이 있나요? ', link('/login', '로그인')));
+  }, { guest: true, title: '회원가입' });
+
+  // ───────── 화면: 이메일 인증 ─────────
+  route(/^\/verify-email$/, async () => {
+    const token = new URLSearchParams(location.search).get('token') || '';
+    const card = h('div', { class: 'card' });
+    const done = (ok, msg) => card.replaceChildren(h('div', { class: 'alert ' + (ok ? 'ok' : 'err'), text: msg }), h('div', { class: 'row' }, link(S.tokens ? '/me' : '/login', S.tokens ? '내 정보로 이동' : '로그인 하러 가기', 'btn')));
+    if (token) {
+      card.replaceChildren(h('p', {}, h('span', { class: 'spin' }), ' 이메일을 인증하는 중…'));
+      http('POST', '/api/v1/users/verify', { body: { token } }).then(() => done(true, '이메일 인증이 완료되었습니다. 이제 로그인할 수 있습니다.'), (e) => done(false, e.message));
+    } else {
+      const al = alertBox(); const t = field({ name: 'token', label: '인증 토큰', req: true }); const btn = h('button', { class: 'btn', type: 'submit', text: '인증하기' });
+      const f = h('form', {}, al.box, t.wrap, btn);
+      f.addEventListener('submit', (e) => { e.preventDefault(); submit(btn, al, async () => { await http('POST', '/api/v1/users/verify', { body: { token: t.inp.value.trim() } }); done(true, '이메일 인증이 완료되었습니다.'); }); });
+      card.replaceChildren(h('p', { class: 'sub', text: '메일의 인증 링크로 들어오지 않았다면 토큰을 직접 입력하세요.' }), f);
+    }
+    return h('div', { class: 'auth' }, h('h1', { text: '이메일 인증' }), card);
+  }, { title: '이메일 인증' });
+
+  // ───────── 화면: 내 정보 ─────────
+  function profileRows(u) {
+    const defs = PROFILE[u.affiliation] || []; const p = u.profile || {};
+    return defs.filter(d => p[d.k] !== undefined && p[d.k] !== '').map(d => [d.label, String(p[d.k])]);
+  }
+  route(/^\/me$/, async () => {
+    await loadUser(); const u = S.user; render.topbar();
+    const rows = [['이메일', u.email], ['서비스', AFF[u.affiliation] || u.affiliation], ['권한', ROLE[u.role] || u.role], ['연락처', u.contact], ['회사', u.company || '—'], ...profileRows(u), ['가입일', u.created_at + ' (UTC)']];
+    return h('div', {}, h('div', { class: 'card' },
+      h('div', { class: 'row', style: 'margin-bottom:18px' }, h('div', { class: 'avatar', text: [...u.name][0] || '?' }), h('div', {}, h('h1', { text: u.name }), h('div', { class: 'row' }, h('span', { class: 'pill', text: ROLE[u.role] }), h('span', { class: 'pill ' + (u.email_verified ? 'ok' : 'warn'), text: u.email_verified ? '이메일 인증됨' : '이메일 미인증' }))), h('span', { class: 'sp' }), link('/me/edit', '정보 수정', 'btn')),
+      h('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]))),
+      h('p', { class: 'foot' }, link('/security', '비밀번호·세션 관리')));
+  }, { auth: true, title: '내 정보' });
+
+  // ───────── 화면: 정보 수정 ─────────
+  route(/^\/me\/edit$/, async () => {
+    await loadUser(); const u = S.user; const al = alertBox();
+    const name = field({ name: 'name', label: NAME_LABEL[u.affiliation] || '이름', req: true, value: u.name });
+    const contact = field({ name: 'contact', label: '연락처', req: true, value: u.contact });
+    const company = field({ name: 'company', label: '회사', value: u.company || '', full: true });
+    const prof = profileForm(u.affiliation, u.profile || {});
+    const btn = h('button', { class: 'btn', type: 'submit', text: '저장' });
+    const form = h('form', { novalidate: true }, al.box, h('div', { class: 'grid' }, field({ name: 'email', label: '이메일 (변경 불가)', value: u.email, ro: true, full: true }).wrap, name.wrap, contact.wrap, company.wrap, ...prof.nodes), h('div', { class: 'row' }, btn, link('/me', '취소', 'btn line')));
+    form.addEventListener('submit', (e) => { e.preventDefault(); submit(btn, al, async () => {
+      const body = {};
+      if (name.inp.value.trim() !== u.name) body.name = name.inp.value.trim();
+      if (contact.inp.value.trim() !== u.contact) body.contact = contact.inp.value.trim();
+      if (company.inp.value.trim() !== (u.company || '')) body.company = company.inp.value.trim();
+      const p = prof.read(); if (prof.nodes.length && !same(p, u.profile || {})) body.profile = p;
+      if (!Object.keys(body).length) throw new Error('변경된 내용이 없습니다.');
+      S.user = (await api('PATCH', '/api/v1/me', { body })).data; toast('저장했습니다'); go('/me');
+    }); });
+    return h('div', { class: 'auth', style: 'max-width:640px' }, h('h1', { text: '정보 수정' }), h('p', { class: 'sub', text: '변경한 항목만 저장됩니다.' }), h('div', { class: 'card' }, form));
+  }, { auth: true, title: '정보 수정' });
+
+  // ───────── 화면: 보안/세션 ─────────
+  let tick = null;
+  async function verifyLocally() {
+    const parts = jwtParts(S.tokens.access); if (!parts) throw new Error('토큰 형식이 올바르지 않습니다.');
+    const jwks = await http('GET', '/.well-known/jwks.json');
+    const keys = jwks.keys || [];
+    const jwk = keys.find(k => !parts.header.kid || k.kid === parts.header.kid);
+    if (!jwk) return { ok: null, msg: `이 서버는 ${parts.header.alg} (공유 비밀키) 방식이라 브라우저에서 서명을 검증할 수 없습니다. 아래 "서버에서 검증"을 사용하세요.` };
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const [a, b, c] = S.tokens.access.split('.');
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(c), new TextEncoder().encode(a + '.' + b));
+    return { ok, msg: ok ? `JWKS 공개키(${jwk.kid || 'kid 없음'})로 RS256 서명을 확인했습니다.` : '서명이 일치하지 않습니다!' };
+  }
+  route(/^\/security$/, async () => {
+    await loadUser(); const u = S.user;
+    // 토큰
+    const claims = h('dl', { class: 'kv' }); const res = alertBox();
+    const draw = () => {
+      const p = jwtParts(S.tokens?.access); if (!p) return;
+      const c = p.payload, left = c.exp - now();
+      claims.replaceChildren(...[['알고리즘', p.header.alg], ['회원 ID (sub)', c.sub], ['서비스 (aff)', c.aff], ['권한 (role)', `${c.role} · ${ROLE[c.role] || ''}`], ['발급 (iat)', new Date(c.iat * 1000).toLocaleString()], ['만료 (exp)', new Date(c.exp * 1000).toLocaleString() + (left > 0 ? ` · ${Math.floor(left / 60)}분 ${left % 60}초 남음` : ' · 만료됨 (다음 요청 시 자동 갱신)')]].flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: String(v) })]));
+    };
+    draw(); clearInterval(tick); tick = setInterval(() => { if ($('#view').contains(claims)) draw(); else clearInterval(tick); }, 1000);
+    const vbtn = (text, fn) => h('button', { class: 'btn line sm', type: 'button', text, onclick: async (e) => { e.target.disabled = true; try { await fn(); } catch (er) { res.set(er.message); } finally { e.target.disabled = false; } } });
+    const tokenCard = h('div', { class: 'card' }, h('h2', { text: '액세스 토큰 검증' }), claims, h('h2', { style: 'margin:16px 0 8px', text: '토큰 값' }), h('div', { class: 'tok mono', id: 'tk', text: S.tokens.access }), h('div', { class: 'row', style: 'margin:14px 0' },
+      vbtn('서버에서 검증', async () => { const r = await api('GET', '/api/v1/me'); res.set(`서버가 토큰을 검증했습니다 — 회원 #${r.data.id} (${r.data.email}) 로 인식됩니다.`, 'ok'); }),
+      vbtn('브라우저에서 서명 검증', async () => { const r = await verifyLocally(); res.set(r.msg, r.ok ? 'ok' : r.ok === false ? 'err' : 'warn'); }),
+      vbtn('토큰 갱신 (rotation)', async () => { await refreshTokens(); $('#tk').textContent = S.tokens.access; draw(); res.set('새 토큰 쌍을 발급받았습니다. 이전 리프레시 토큰은 폐기되었습니다.', 'ok'); })), res.box);
+    // 비밀번호 변경
+    const al = alertBox(); const cur = field({ name: 'current_password', label: '현재 비밀번호', type: 'password', req: true, ac: 'current-password' });
+    const np = field({ name: 'password', label: '새 비밀번호', type: 'password', req: true, ac: 'new-password' }); const np2 = field({ name: 'password2', label: '새 비밀번호 확인', type: 'password', req: true, ac: 'new-password' });
+    const pbtn = h('button', { class: 'btn', type: 'submit', text: '비밀번호 변경' });
+    const pf = h('form', { novalidate: true }, al.box, cur.wrap, np.wrap, pwChecklist(np.inp), h('div', { style: 'height:12px' }), np2.wrap, pbtn);
+    pf.addEventListener('submit', (e) => { e.preventDefault(); submit(pbtn, al, async () => {
+      if (PW_RULES.some(([, f]) => !f(np.inp.value))) throw new Error('비밀번호는 10자 이상이며 영문자·숫자·특수문자를 각각 1개 이상 포함해야 합니다.');
+      if (np.inp.value !== np2.inp.value) throw new Error('새 비밀번호 확인이 일치하지 않습니다.');
+      const r = await api('PATCH', '/api/v1/me', { body: { password: np.inp.value, current_password: cur.inp.value } });
+      if (r.data.tokens) saveSession(r.data.tokens);
+      pf.reset(); al.set('비밀번호를 변경했습니다. 다른 기기의 로그인 세션은 모두 해제됩니다.', 'ok'); $('#tk').textContent = S.tokens.access; draw();
+    }); });
+    // 탈퇴
+    const dal = alertBox(); const dpw = field({ name: 'dpw', label: '비밀번호 확인', type: 'password', req: true, ac: 'current-password' });
+    const dbtn = h('button', { class: 'btn dg', type: 'submit', text: '회원 탈퇴' });
+    const df = h('form', { novalidate: true }, dal.box, h('p', { class: 'sub', text: '탈퇴하면 계정과 모든 세션이 삭제되며 되돌릴 수 없습니다.' }), dpw.wrap, dbtn);
+    df.addEventListener('submit', (e) => { e.preventDefault(); if (!confirm('정말 탈퇴하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) return; submit(dbtn, dal, async () => {
+      await api('DELETE', '/api/v1/me', { body: { password: dpw.inp.value } }); clearSession(); go('/login?msg=' + encodeURIComponent('탈퇴가 완료되었습니다.'), true);
+    }); });
+    return h('div', {}, h('h1', { text: '보안' }), h('p', { class: 'sub', text: `${u.email} 계정의 세션과 비밀번호를 관리합니다.` }), tokenCard,
+      h('div', { class: 'card' }, h('h2', { text: '비밀번호 변경' }), pf), h('div', { class: 'card danger' }, h('h2', { text: '회원 탈퇴' }), df));
+  }, { auth: true, title: '보안' });
+
+  // ───────── 화면: 관리자 — 회원 목록 ─────────
+  const Q = { page: 1, per_page: 20, q: '', role: '', is_active: '', sort: '-created_at' };
+  route(/^\/admin$/, async () => {
+    const al = alertBox(); const tbody = h('tbody'); const pager = h('div', { class: 'row', style: 'margin-top:14px' }); const count = h('span', { class: 'sub', style: 'margin:0' });
+    const q = field({ name: 'q', label: '검색', ph: '이메일 또는 이름', value: Q.q });
+    const role = field({ name: 'role', label: '권한', opts: [['', '전체'], ['1', '운영자'], ['2', '대리점'], ['3', '일반회원']], value: Q.role });
+    const act = field({ name: 'is_active', label: '상태', opts: [['', '전체'], ['true', '활성'], ['false', '비활성']], value: Q.is_active });
+    const sort = field({ name: 'sort', label: '정렬', opts: [['-created_at', '최근 가입순'], ['created_at', '오래된 순'], ['email', '이메일 ↑'], ['-email', '이메일 ↓'], ['name', '이름 ↑'], ['-name', '이름 ↓'], ['id', 'ID ↑'], ['-id', 'ID ↓']], value: Q.sort });
+    async function load() {
+      al.set('');
+      try {
+        const r = await api('GET', '/api/v1/users', { query: Q }); const m = r.meta;
+        tbody.replaceChildren(...(r.data.length ? r.data.map(x => h('tr', { onclick: () => go('/admin/users/' + x.id) }, h('td', { text: x.id }), h('td', { text: x.email }), h('td', { text: x.name }), h('td', { text: AFF[x.affiliation] || x.affiliation }), h('td', { text: ROLE[x.role] }), h('td', {}, h('span', { class: 'pill ' + (x.is_active ? 'ok' : 'err'), text: x.is_active ? '활성' : '비활성' }), ' ', x.email_verified ? '' : h('span', { class: 'pill warn', text: '미인증' })), h('td', { text: x.created_at.slice(0, 10) }))) : [h('tr', {}, h('td', { colspan: 7, style: 'text-align:center;color:var(--muted)', text: '조건에 맞는 회원이 없습니다.' }))]));
+        count.textContent = `총 ${m.total}명 · ${m.page}/${Math.max(m.last_page, 1)} 페이지`;
+        pager.replaceChildren(h('button', { class: 'btn line sm', text: '이전', disabled: m.page <= 1, onclick: () => { Q.page--; load(); } }), h('button', { class: 'btn line sm', text: '다음', disabled: m.page >= m.last_page, onclick: () => { Q.page++; load(); } }));
+      } catch (e) { if (sessionLost(e)) go('/login', true); else al.set(e.message); }
+    }
+    let t; q.inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { Q.q = q.inp.value.trim(); Q.page = 1; load(); }, 300); });
+    for (const [f, k] of [[role, 'role'], [act, 'is_active'], [sort, 'sort']]) f.inp.addEventListener('change', () => { Q[k] = f.inp.value; Q.page = 1; load(); });
+    load();
+    return h('div', {}, h('div', { class: 'row', style: 'margin-bottom:16px' }, h('h1', { style: 'margin:0', text: '회원 관리' }), h('span', { class: 'sp' }), link('/admin/new', '계정 생성', 'btn')),
+      h('div', { class: 'card' }, h('div', { class: 'grid', style: 'grid-template-columns:2fr 1fr 1fr 1fr' }, q.wrap, role.wrap, act.wrap, sort.wrap), al.box, count, h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['ID', '이메일', '이름', '서비스', '권한', '상태', '가입일'].map(x => h('th', { text: x })))), tbody)), pager));
+  }, { auth: true, op: true, title: '회원 관리' });
+
+  // ───────── 화면: 관리자 — 회원 상세/수정 ─────────
+  route(/^\/admin\/users\/(\d+)$/, async (m) => {
+    const id = m[1]; const u = (await api('GET', '/api/v1/users/' + id)).data; const al = alertBox();
+    const name = field({ name: 'name', label: '이름', value: u.name }); const contact = field({ name: 'contact', label: '연락처', value: u.contact || '' });
+    const company = field({ name: 'company', label: '회사', value: u.company || '', full: true });
+    const role = field({ name: 'role', label: '권한', opts: [['1', '운영자'], ['2', '대리점'], ['3', '일반회원']], value: String(u.role) });
+    const act = field({ name: 'is_active', label: '상태', opts: [['true', '활성'], ['false', '비활성 (로그인 차단)']], value: String(u.is_active) });
+    const np = field({ name: 'password', label: '비밀번호 재설정 (선택)', type: 'password', ac: 'new-password', full: true, hint: '입력하면 해당 회원의 비밀번호가 바뀝니다.' });
+    const btn = h('button', { class: 'btn', type: 'submit', text: '저장' });
+    const f = h('form', { novalidate: true }, al.box, h('div', { class: 'grid' }, name.wrap, contact.wrap, company.wrap, role.wrap, act.wrap, np.wrap), h('div', { class: 'row' }, btn, link('/admin', '목록', 'btn line')));
+    f.addEventListener('submit', (e) => { e.preventDefault(); submit(btn, al, async () => {
+      const body = {};
+      if (name.inp.value.trim() !== u.name) body.name = name.inp.value.trim();
+      if (contact.inp.value.trim() !== (u.contact || '')) body.contact = contact.inp.value.trim();
+      if (company.inp.value.trim() !== (u.company || '')) body.company = company.inp.value.trim();
+      if (Number(role.inp.value) !== u.role) body.role = Number(role.inp.value);
+      if ((act.inp.value === 'true') !== u.is_active) body.is_active = act.inp.value === 'true';
+      if (np.inp.value) body.password = np.inp.value;
+      if (!Object.keys(body).length) throw new Error('변경된 내용이 없습니다.');
+      await api('PATCH', '/api/v1/users/' + id, { body }); toast('저장했습니다'); run();
+    }); });
+    const rows = [['ID', u.id], ['이메일', u.email], ['서비스', AFF[u.affiliation]], ['이메일 인증', u.email_verified ? '완료' : '미인증'], ['마지막 로그인', u.last_login_at ? u.last_login_at + ' (UTC)' : '없음'], ['가입일', u.created_at + ' (UTC)'], ...profileRows(u)];
+    return h('div', {}, h('h1', { text: u.name }), h('p', { class: 'sub', text: u.email }), h('div', { class: 'card' }, h('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: String(v) })]))), h('div', { class: 'card' }, h('h2', { text: '회원 정보 수정' }), f));
+  }, { auth: true, op: true, title: '회원 상세' });
+
+  // ───────── 화면: 관리자 — 계정 생성 ─────────
+  route(/^\/admin\/new$/, async () => {
+    const al = alertBox();
+    const email = field({ name: 'email', label: '이메일', type: 'email', req: true, full: true });
+    const mine = S.user.affiliation;
+    const aff = field({ name: 'affiliation', label: '서비스 (본인 소속으로 고정)', opts: [[mine, AFF[mine] || mine]], value: mine });
+    const role = field({ name: 'role', label: '권한', opts: [['1', '운영자'], ['2', '대리점'], ['3', '일반회원']], value: '3' });
+    const name = field({ name: 'name', label: '이름', req: true }); const contact = field({ name: 'contact', label: '연락처', req: true });
+    const company = field({ name: 'company', label: '회사 (선택)', full: true }); const pw = field({ name: 'password', label: '초기 비밀번호', type: 'password', req: true, ac: 'new-password', full: true });
+    const profBox = h('div', { class: 'grid full' }); let prof = profileForm(mine);
+    const sync = () => { prof = profileForm(aff.inp.value); profBox.replaceChildren(...prof.nodes); }; aff.inp.addEventListener('change', sync);
+    const btn = h('button', { class: 'btn', type: 'submit', text: '계정 생성' });
+    const f = h('form', { novalidate: true }, al.box, h('div', { class: 'grid' }, email.wrap, aff.wrap, role.wrap, name.wrap, contact.wrap, company.wrap, pw.wrap, h('div', { class: 'full' }, pwChecklist(pw.inp)), profBox), h('div', { class: 'row', style: 'margin-top:14px' }, btn, link('/admin', '취소', 'btn line')));
+    f.addEventListener('submit', (e) => { e.preventDefault(); submit(btn, al, async () => {
+      const body = { email: email.inp.value.trim(), affiliation: aff.inp.value, role: Number(role.inp.value), name: name.inp.value.trim(), contact: contact.inp.value.trim(), password: pw.inp.value, profile: prof.read() };
+      if (company.inp.value.trim()) body.company = company.inp.value.trim();
+      const r = await api('POST', '/api/v1/operators', { body }); toast('계정을 만들었습니다'); go('/admin/users/' + r.data.id);
+    }); });
+    return h('div', { class: 'auth', style: 'max-width:640px' }, h('h1', { text: '계정 생성' }), h('p', { class: 'sub', text: '이메일 인증이 완료된 상태로 만들어집니다.' }), h('div', { class: 'card' }, f));
+  }, { auth: true, op: true, title: '계정 생성' });
+
+  // ───────── 상단바 ─────────
+  const render = {
+    topbar() {
+      const p = currentPath(), u = S.user;
+      const mk = (to, t) => link(to, t, p === to || (to !== '/me' && p.startsWith(to)) ? 'on' : '');
+      const logo = h('a', { class: 'brand', href: BASE + (S.tokens ? '/me' : '/login'), 'data-go': S.tokens ? '/me' : '/login' }, h('i', { html: null }, svg()), 'AITessera');
+      const menu = h('nav', { class: 'menu' }, S.tokens ? [mk('/me', '내 정보'), mk('/security', '보안'), u?.role === 1 ? mk('/admin', '회원 관리') : null] : null);
+      const who = h('div', { class: 'who' }, S.tokens ? [h('span', { class: 'nm' }, h('b', { text: u?.name || '' })), h('button', { class: 'btn line sm', text: '로그아웃', onclick: logout })] : [link('/login', '로그인'), link('/signup', '회원가입', 'btn sm')]);
+      $('#top').replaceChildren(logo, menu, who);
+    },
+  };
+  function svg() { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', 'M2 4h12M8 4v10'); p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '2.4'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('fill', 'none'); s.append(p); return s; }
+  async function logout() {
+    const rt = S.tokens?.refresh; clearSession();
+    if (rt) { try { await http('DELETE', '/api/v1/tokens', { body: { refresh_token: rt } }); } catch { /* 이미 만료됐어도 로컬 세션은 지운다 */ } }
+    go('/login?msg=' + encodeURIComponent('로그아웃되었습니다.'), true);
+  }
+
+  // 다른 탭에서 로그아웃/로그인한 경우 동기화
+  window.addEventListener('storage', (e) => { if (e.key === KEY) { const had = !!S.tokens; S.tokens = null; S.user = null; loadSession(); if (had !== !!S.tokens) run(); } });
+
+  loadSession();
+  run();
+})();
+</script>
+</body>
+</html>

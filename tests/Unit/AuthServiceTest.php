@@ -11,6 +11,7 @@ use App\Domain\Security\LoginContext;
 use App\Exception\EmailNotVerifiedException;
 use App\Exception\InvalidCredentialsException;
 use App\Exception\InvalidTokenException;
+use App\Exception\ServerBusyException;
 use App\Exception\TokenExpiredException;
 use App\Repository\RefreshTokenRepositoryInterface;
 use App\Repository\UserRepositoryInterface;
@@ -129,6 +130,18 @@ final class AuthServiceTest extends TestCase
 
         $this->expectException(InvalidCredentialsException::class);
         $this->service($users, $tokens)->login(new LoginRequest('user@aivance.test', 'wrong', Affiliation::Aivance), $this->context());
+    }
+
+    public function testUnknownEmailRunsHashLikeKnownEmail(): void
+    {
+        // 없는 이메일도 해시 검증을 거쳐야 응답 시간·503 여부로 계정 존재를 구분할 수 없다.
+        $users = $this->createMock(UserRepositoryInterface::class);
+        $users->method('findActiveByEmail')->willReturn(null);
+
+        $this->expectException(ServerBusyException::class);
+
+        $this->service($users, $this->createMock(RefreshTokenRepositoryInterface::class), null, new InMemoryHashSemaphore(0))
+            ->login(new LoginRequest('nobody@aivance.test', self::PASSWORD, Affiliation::Aivance), $this->context());
     }
 
     public function testLoginWithUnknownEmailThrows(): void
@@ -347,6 +360,7 @@ final class AuthServiceTest extends TestCase
         UserRepositoryInterface $users,
         RefreshTokenRepositoryInterface $tokens,
         ?QueueInterface $queue = null,
+        ?InMemoryHashSemaphore $semaphore = null,
     ): AuthService {
         $db = $this->createMock(ConnectionInterface::class);
         $db->method('transaction')->willReturnCallback(static fn (callable $work): mixed => $work());
@@ -358,7 +372,7 @@ final class AuthServiceTest extends TestCase
             $this->clock,
             $db,
             $queue ?? $this->createMock(QueueInterface::class),
-            new PasswordHasher(new InMemoryHashSemaphore(1)),
+            new PasswordHasher($semaphore ?? new InMemoryHashSemaphore(1)),
         );
     }
 

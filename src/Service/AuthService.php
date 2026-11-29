@@ -52,6 +52,8 @@ final readonly class AuthService
         try {
             $row = $this->users->findActiveByEmail($request->email, $request->affiliation->value);
             if ($row === null) {
+                // 계정 존재 여부가 응답 시간·503 으로 드러나지 않도록 더미 검증을 거친다.
+                $this->hasher->verifyDummy($request->password);
                 throw new InvalidCredentialsException();
             }
 

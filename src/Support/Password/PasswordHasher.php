@@ -21,6 +21,11 @@ final readonly class PasswordHasher
         'threads' => 1,
     ];
 
+    /**
+     * 존재하지 않는 계정 검증용 더미 해시(현재 파라미터, 임의 평문) — 절대 일치하지 않는다.
+     */
+    private const string DUMMY_HASH = '$argon2id$v=19$m=19456,t=2,p=1$RUNQVzNYU0cyVk0xSDFnUA$cFlDWPMWUGaybBhxYsfMLucC2KlpQgOZnZ0e48KKqGU';
+
     public function __construct(private HashSemaphoreInterface $semaphore)
     {
     }
@@ -35,6 +40,15 @@ final readonly class PasswordHasher
     public function verify(string $password, string $hash): bool
     {
         return $this->semaphore->run(static fn (): bool => password_verify($password, $hash));
+    }
+
+    /**
+     * 계정이 없을 때도 실제 검증과 같은 비용(시간·세마포어 점유)을 치르게 한다.
+     * 응답 시간이나 503 여부로 계정 존재를 추측하는 사용자 열거를 막기 위함이다.
+     */
+    public function verifyDummy(string $password): void
+    {
+        $this->verify($password, self::DUMMY_HASH);
     }
 
     /**

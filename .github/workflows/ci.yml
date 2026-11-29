@@ -133,7 +133,9 @@ jobs:
           composer --version
           php -r 'exit(version_compare(PHP_VERSION, "8.4", ">=") ? 0 : 1);' \
             || { echo "::error::PHP 8.4 이상이 필요하다 (현재 $(php -r 'echo PHP_VERSION;'))"; exit 1; }
-          php -m | grep -qi '^xdebug$' \
+          # `php -m | grep -q` 는 pipefail 에서 grep 이 먼저 종료하면 php 가 SIGPIPE(141)로 죽어
+          # 확장이 로드돼 있어도 간헐적으로 실패한다 — 파이프 없이 확장 로드 여부를 직접 묻는다.
+          php -r 'exit(extension_loaded("xdebug") ? 0 : 1);' \
             || { echo "::error::xdebug 확장이 로드되지 않았다 — 커버리지를 낼 수 없다"; exit 1; }
 
       - name: Composer 캐시 디렉토리 확인

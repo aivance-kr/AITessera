@@ -82,9 +82,10 @@ final readonly class ProcessMailQueue
             return;
         }
 
-        // 사용자가 클릭하는 링크는 프론트엔드 인증 페이지를 가리킨다. 프론트엔드가 토큰을
+        // 사용자가 클릭하는 링크는 회원 사이트(`/app`)의 인증 페이지를 가리킨다. 이 페이지가 토큰을
         // 추출해 `POST /api/v1/users/verify` API 로 전달한다(API 엔드포인트를 직접 링크하지 않음).
-        $link = rtrim($this->config->appBaseUrl, '/') . '/verify-email?token=' . $token;
+        // APP_BASE_URL 은 소개 페이지·sitemap 의 절대 URL 에도 쓰이므로 `/app` 은 여기서만 덧붙인다.
+        $link = rtrim($this->config->appBaseUrl, '/') . '/app/verify-email?token=' . $token;
         $this->mailer->sendEmailVerification($to, $link);
     }
 }

@@ -37,7 +37,7 @@ Instead of a framework, this combines lightweight, PSR-standard-based libraries.
 | **Code style** | PHP-CS-Fixer (PSR-12) | auto-formats before commit |
 | **Testing** | PHPUnit | unit and integration |
 
-> For auth design principles (Access/Refresh token separation, rotation, fixed algorithm, etc.), see the global [`~/.claude/rules/security.md`](~/.claude/rules/security.md).
+> For auth design principles (Access/Refresh token separation, rotation, fixed algorithm, etc.), see the global [`~/.claude/php-rules/security.md`](~/.claude/php-rules/security.md).
 
 ## Local Environment Setup
 
@@ -140,11 +140,11 @@ $userId = (int) $request->getAttribute('userId');
 ```
 
 > JWT validation constraints (`SignedWith`, `StrictValidAt`, fixed algorithm) are key to preventing
-> auth bypass — see the global [`~/.claude/rules/security.md`](~/.claude/rules/security.md).
+> auth bypass — see the global [`~/.claude/php-rules/security.md`](~/.claude/php-rules/security.md).
 
 ### Absolute prohibitions for a framework-less architecture
 
-In addition to the layer responsibilities in the global [`~/.claude/rules/code-style.md`](~/.claude/rules/code-style.md), the following are especially enforced since there is no framework.
+In addition to the layer responsibilities in the global [`~/.claude/php-rules/code-style.md`](~/.claude/php-rules/code-style.md), the following are especially enforced since there is no framework.
 
 | Prohibited | Reason |
 |------|------|
@@ -156,7 +156,7 @@ In addition to the layer responsibilities in the global [`~/.claude/rules/code-s
 
 ### OpenAPI docs (where they're organized)
 
-Follow the OpenAPI rules in the global [`~/.claude/rules/api-design.md`](~/.claude/rules/api-design.md); AITessera specifics:
+Follow the OpenAPI rules in the global [`~/.claude/php-rules/api-design.md`](~/.claude/php-rules/api-design.md); AITessera specifics:
 - Define **request/response schemas** as `#[OA\Schema]` components under `src/OpenApi/Schema/` and reference them with `$ref` (no inline duplication).
 - Every 4xx/5xx response references the shared `ErrorResponse` component.
 - Global definitions (Info, Server, the `bearerAuth` security scheme) live in `src/OpenApiSpec.php`.

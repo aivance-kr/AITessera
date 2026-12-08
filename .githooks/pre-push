@@ -49,7 +49,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
                 needs_check=1
                 continue
             fi
-            changed_files="$(git diff --name-only "$remote_sha" "$local_sha" 2>/dev/null || true)"
+            changed_files="$(git -c core.quotepath=false diff --name-only "$remote_sha" "$local_sha" 2>/dev/null || true)"
             if [ -z "$changed_files" ]; then
                 continue
             fi

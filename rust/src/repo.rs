@@ -273,7 +273,8 @@ pub async fn paginate_by_affiliation(
         filter.where_clause()
     );
     let q = filter
-        .bind(sqlx::query_as::<_, ListRow>(&sql))
+        // 조건·정렬 조각은 모두 상수/화이트리스트이고 값은 bind 한다 → AssertSqlSafe
+        .bind(sqlx::query_as::<_, ListRow>(sqlx::AssertSqlSafe(sql)))
         .bind(limit)
         .bind(offset);
     Ok(q.fetch_all(db).await?)
@@ -285,7 +286,8 @@ pub async fn count_by_affiliation(
 ) -> AppResult<i64> {
     let sql = format!("SELECT COUNT(*) FROM users WHERE {}", filter.where_clause());
     let (count,): (i64,) = filter
-        .bind(sqlx::query_as::<_, (i64,)>(&sql))
+        // where_clause 는 상수 조각만 잇는다(값은 bind)
+        .bind(sqlx::query_as::<_, (i64,)>(sqlx::AssertSqlSafe(sql)))
         .fetch_one(db)
         .await?;
     Ok(count)
@@ -331,7 +333,8 @@ pub async fn update_fields(
     let mut sets: Vec<String> = fields.iter().map(|(c, _)| format!("{c} = ?")).collect();
     sets.push("updated_at = ?".into());
     let sql = format!("UPDATE users SET {} WHERE id = ?", sets.join(", "));
-    let mut q = sqlx::query(&sql);
+    // 컬럼명은 UPDATABLE 화이트리스트를 통과한 &'static str 뿐이다(값은 bind)
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
     for (_, value) in fields {
         q = match value {
             FieldValue::Str(s) => q.bind(s),

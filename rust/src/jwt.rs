@@ -71,8 +71,11 @@ impl JwtService {
         let (algorithm, encoding_key, decoding_key, jwk) = match config.jwt_algo {
             JwtAlgorithm::Hs256 => (
                 Algorithm::HS256,
-                EncodingKey::from_secret(config.jwt_secret.as_bytes()),
-                DecodingKey::from_secret(config.jwt_secret.as_bytes()),
+                // jsonwebtoken 12 부터 빈 HMAC 키는 키 생성 단계에서 거부된다.
+                EncodingKey::from_secret(config.jwt_secret.as_bytes())
+                    .context("JWT_SECRET 이 비어 있거나 유효하지 않습니다.")?,
+                DecodingKey::from_secret(config.jwt_secret.as_bytes())
+                    .context("JWT_SECRET 이 비어 있거나 유효하지 않습니다.")?,
                 None,
             ),
             JwtAlgorithm::Rs256 => {
@@ -226,11 +229,12 @@ fn now_f64() -> f64 {
 
 /// 공개키 PEM → RFC 7517 JWK (kid = RFC 7638 썸프린트)
 fn rsa_public_jwk(pem: &str, algo: JwtAlgorithm) -> Result<Value> {
-    let key = rsa::RsaPublicKey::from_public_key_pem(pem)
-        .or_else(|_| rsa::RsaPublicKey::from_pkcs1_pem(pem))
+    let key = rsa::PublicKey::from_public_key_pem(pem)
+        .or_else(|_| rsa::PublicKey::from_pkcs1_pem(pem))
         .context("공개키 PEM 파싱에 실패했습니다.")?;
-    let n = URL_SAFE_NO_PAD.encode(key.n().to_bytes_be());
-    let e = URL_SAFE_NO_PAD.encode(key.e().to_bytes_be());
+    // rsa 0.10: 앞쪽 0 바이트를 잘라낸 big-endian 값 (RFC 7518 §6.3.1, 0.9 의 to_bytes_be 와 동일)
+    let n = URL_SAFE_NO_PAD.encode(key.n_bytes());
+    let e = URL_SAFE_NO_PAD.encode(key.e_bytes());
     let canonical = format!("{{\"e\":\"{e}\",\"kty\":\"RSA\",\"n\":\"{n}\"}}");
     let kid = URL_SAFE_NO_PAD.encode(Sha256::digest(canonical.as_bytes()));
     Ok(json!({
@@ -254,4 +258,113 @@ pub fn random_token() -> String {
     let mut bytes = [0u8; 32];
     rand::rngs::OsRng.fill_bytes(&mut bytes);
     hex::encode(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rsa::pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding};
+    use rsa::Generate;
+    use std::path::PathBuf;
+
+    fn config(algo: JwtAlgorithm, secret: &str, private: PathBuf, public: PathBuf) -> Config {
+        Config {
+            app_env: "test".into(),
+            app_debug: false,
+            app_base_url: String::new(),
+            db_host: String::new(),
+            db_port: 3306,
+            db_name: String::new(),
+            db_user: String::new(),
+            db_pass: String::new(),
+            db_pool_max: 1,
+            redis_host: String::new(),
+            redis_port: 6379,
+            jwt_secret: secret.into(),
+            jwt_algo: algo,
+            jwt_private_key_path: private,
+            jwt_public_key_path: public,
+            jwt_private_key_passphrase: String::new(),
+            jwt_access_ttl: 900,
+            jwt_refresh_ttl: 3600,
+            email_verify_ttl: 3600,
+            rate_limit_auth: 10,
+            rate_limit_api: 100,
+            app_timezone: chrono_tz::UTC,
+            bind_addr: String::new(),
+        }
+    }
+
+    fn roundtrip(svc: &JwtService) {
+        let token = svc
+            .issue_access_token(42, "aivance", UserRole::Agency)
+            .expect("발급");
+        let ctx = svc.authenticate(&format!("Bearer {token}")).expect("검증");
+        assert_eq!(ctx.user_id, 42);
+        assert_eq!(ctx.role, UserRole::Agency);
+        assert_eq!(ctx.affiliation_hint, Some(Affiliation::Aivance));
+        // 서명 변조는 거부
+        let mut tampered = token.clone();
+        tampered.pop();
+        tampered.push(if token.ends_with('A') { 'B' } else { 'A' });
+        assert!(svc.authenticate(&format!("Bearer {tampered}")).is_err());
+    }
+
+    #[test]
+    fn hs256_sign_verify_roundtrip() {
+        let cfg = config(
+            JwtAlgorithm::Hs256,
+            "test-secret-at-least-32-bytes-long!!",
+            PathBuf::new(),
+            PathBuf::new(),
+        );
+        roundtrip(&JwtService::new(&cfg).expect("HS256 서비스"));
+    }
+
+    /// jsonwebtoken 12 는 빈 HMAC 키를 거부한다 → 기동 단계에서 오류
+    #[test]
+    fn hs256_empty_secret_is_rejected() {
+        let cfg = config(JwtAlgorithm::Hs256, "", PathBuf::new(), PathBuf::new());
+        assert!(JwtService::new(&cfg).is_err());
+    }
+
+    #[test]
+    fn rs256_sign_verify_roundtrip_and_jwk() {
+        let key = rsa::PrivateKey::generate();
+        let dir = std::env::temp_dir().join(format!("aitessera-jwt-{}", random_token()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (private, public) = (dir.join("private.pem"), dir.join("public.pem"));
+        std::fs::write(
+            &private,
+            key.to_pkcs8_pem(LineEnding::LF).unwrap().as_bytes(),
+        )
+        .unwrap();
+        let public_pem = key
+            .to_public_key()
+            .to_public_key_pem(LineEnding::LF)
+            .unwrap();
+        std::fs::write(&public, &public_pem).unwrap();
+
+        let svc = JwtService::new(&config(JwtAlgorithm::Rs256, "", private, public));
+        std::fs::remove_dir_all(&dir).ok();
+        let svc = svc.expect("RS256 서비스");
+        roundtrip(&svc);
+
+        // JWK: e=65537 은 앞쪽 0 없이 "AQAB", kid 는 RFC 7638 썸프린트, 토큰 헤더 kid 와 같다
+        let jwk = rsa_public_jwk(&public_pem, JwtAlgorithm::Rs256).unwrap();
+        assert_eq!(jwk["e"], "AQAB");
+        let n = URL_SAFE_NO_PAD.decode(jwk["n"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            n.len(),
+            key.size(),
+            "모듈러스 바이트 길이, 앞쪽 0 바이트 없음"
+        );
+        assert_ne!(n[0], 0);
+        let token = svc
+            .issue_access_token(1, "aivance", UserRole::Member)
+            .unwrap();
+        let header = jsonwebtoken::decode_header(&token).unwrap();
+        assert_eq!(header.alg, Algorithm::RS256);
+        assert_eq!(header.kid.as_deref(), jwk["kid"].as_str());
+    }
 }

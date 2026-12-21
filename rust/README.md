@@ -7,8 +7,8 @@ PHP 구현(`src/`)과 **같은 요청 파라미터·응답 본문·상태코드�
 | 구분 | PHP | Rust |
 |------|-----|------|
 | HTTP | PSR-15 Relay + FastRoute | Axum 0.8 (+ tower-http) |
-| DB | PDO (prepared) | SQLx 0.8 MySQL (prepared, 커넥션 풀) |
-| JWT | lcobucci/jwt | jsonwebtoken (알고리즘 고정, HS256/RS256) |
+| DB | PDO (prepared) | SQLx 0.9 MySQL (prepared, 커넥션 풀) |
+| JWT | lcobucci/jwt | jsonwebtoken 12 (`rust_crypto`, 알고리즘 고정, HS256/RS256) |
 | 비밀번호 | `password_hash(ARGON2ID, OPTIONS)` | argon2 (m=19456,t=2,p=1 — OWASP 최소 권장, PHC 문자열 호환), bcrypt 검증, 로그인 시 재해시 |
 | 레이트 리밋 | symfony sliding_window | 같은 알고리즘을 Redis Lua 로 원자 실행 |
 | 큐 | Redis LPUSH + `json_encode` | 같은 채널·같은 JSON 인코딩 (PHP 워커가 그대로 소비) |
@@ -41,6 +41,8 @@ rust/
 그래서 토큰 없이 없는 경로를 호출하면 404 가 아니라 401, 예외로 끝난 응답에는 CORS 헤더가 없는 점까지 같다.
 
 ## 실행
+
+Rust **1.94 이상**이 필요하다(sqlx 0.9 요구 사항, `Cargo.toml` 의 `rust-version`).
 
 ```bash
 cd rust

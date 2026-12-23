@@ -223,25 +223,13 @@ merge commit 으로 머지하므로(전역 규칙), CI 가 통과한 커밋 조�
 
 - **동시성**: 같은 ref 새 푸시 시 진행 중 실행 취소 (`concurrency.cancel-in-progress`)
 
-### self-hosted 러너에서 돈다
+### GitHub 호스팅 러너에서 돈다
 
-GitHub 호스팅 러너(`ubuntu-latest`) 대신 로컬 Mac 을 self-hosted 러너로 등록해 돈다(호스팅
-러너 결제 문제가 계기). `backend` 잡은 `runs-on: [self-hosted, macOS, ARM64]`.
+CI(`ci.yml`)의 모든 잡은 GitHub 호스팅 러너(`runs-on: ubuntu-latest`)에서 돈다. 공개 저장소라 포크 PR 코드가 조직 self-hosted 러너에서 실행되지 않게 하기 위해서다 — CI 잡을 self-hosted 로 되돌리지 않는다. 배포(`deploy.yml`)만 조직 self-hosted 러너를 쓴다.
 
-- **MySQL/Redis**: self-hosted macOS 러너는 `services:` 도커 컨테이너를 지원하지 않는다(Linux
-  러너 전용 기능). 대신 잡 안에서 `docker run` 으로 직접 기동하고 `if: always()` 스텝으로 정리한다.
-- **포트**: 이 Mac 은 개발용으로 시스템 `mysqld`(3306)·로컬 `redis-server`(6379) 를 상시 띄워두고
-  있어 CI 전용 컨테이너는 다른 호스트 포트를 쓴다 — MySQL `23306`, Redis `26379`
-  (`CI_MYSQL_PORT`/`CI_REDIS_PORT` 로 오버라이드, `docker run` 실행 시 `github.run_id` 로 컨테이너
-  이름을 유니크하게 만들어 동시 실행과도 충돌하지 않는다). 다른 저장소의 self-hosted CI 포트와
-  겹치지 않는 값인지 새로 추가할 때마다 확인할 것.
-- **sed 함정**: macOS(BSD) `sed -i` 는 GNU 방식과 달리 확장자 인자가 필수라 `sed -i ''` 로 써야
-  한다 — Linux 러너 시절 문법(`sed -i` 인자 없음)을 그대로 쓰면 `.env` 준비 스텝이 조용히 깨진다.
-- **호스팅 러너로 되돌리려면**: `runs-on` 을 `ubuntu-latest` 로 바꾸고 MySQL/Redis 를 다시
-  `services:` 블록으로 되돌리면 된다(포트도 표준값 `3306`/`6379` 로 원복 가능).
-- **러너 등록은 Codex 가 대신 하지 않는다** — launchd 서비스 설치 등 시스템 설정 변경이라
-  사람이 직접 GitHub 저장소 `Settings → Actions → Runners → New self-hosted runner` 페이지에서
-  안내하는 명령을 실행해 등록한다.
+- **외부 PR 승인**: 포크 PR 은 워크플로 파일의 `runs-on` 도 바꿀 수 있다. 외부 기여자의 실행을 승인하기 전에 `.github/workflows/` 변경이 있는지 먼저 확인한다.
+- **러너 상태**: 매 실행이 새 VM 이다. PHP 8.5·확장은 잡 안에서 설치한다.
+- **MySQL/Redis**: `docker run` 으로 실행별 전용 네트워크에 직접 띄우고, 잡에서 접속 주소를 확인해 쓴다. 고정 호스트 포트는 쓰지 않으며 `if: always()` 스텝으로 정리한다.
 
 ### `backend` 잡 — PHP · PHP-CS-Fixer · PHPStan · PHPUnit
 

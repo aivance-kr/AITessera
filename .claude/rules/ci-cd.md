@@ -72,21 +72,16 @@ lands on `main` as-is.
 
 - **Concurrency**: in-progress runs are canceled when a new push lands on the same ref (`concurrency.cancel-in-progress`)
 
-### Runs on a self-hosted runner
+### CI runs on GitHub-hosted runners
 
-Instead of a GitHub-hosted runner, this runs on **a single organization (`aivance-kr`) self-hosted
-runner** (triggered by a hosted-runner billing issue). Both CI (the `backend` job) and CD (the
-`deploy` job) use the same runner — `runs-on: [self-hosted, Linux, X64]`.
+Both CI jobs (`backend`, `rust`) use `runs-on: ubuntu-latest`, so that fork PR code in this public
+repository does not run on the organization's self-hosted runners — do not move CI jobs back. Only
+CD (the `deploy` job) uses the organization self-hosted runner.
 
-- **MySQL/Redis**: Linux self-hosted runners natively support `services:` Docker containers.
-  The `backend` job declares MySQL and Redis via a `services:` block — the Actions runner handles
-  startup, health checks, and cleanup after the job ends, so no separate `docker run`/`docker rm`
-  steps are needed.
-- **Ports**: this runner uses host ports that don't overlap with other repositories' self-hosted CI
-  service containers — MySQL `23306`, Redis `26379` (overridable via `CI_MYSQL_PORT`/`CI_REDIS_PORT`).
-  When adding a new repository to this runner, always check that ports don't collide.
-- **Reverting to a hosted runner**: change `runs-on` back to `ubuntu-latest` — the `services:` block
-  works the same way on GitHub-hosted Linux runners.
+- **Approving external PRs**: a fork PR can also change `runs-on` in its workflow files. Check for
+  `.github/workflows/` changes before approving a run.
+- **MySQL/Redis**: the `backend` job starts both with `docker run` on a per-run network, connects by
+  container IP, and cleans up in an `if: always()` step. No fixed host ports are used.
 - **Claude does not register runners on your behalf** — since this is a system-level configuration
   change (installing a system service, etc.), a person must run the commands shown on the GitHub
   organization's `Settings → Actions → Runners → New runner` page directly.
@@ -125,7 +120,7 @@ production server. Defined in: `.github/workflows/deploy.yml`.
 
 - **Trigger**: push to `main` + `workflow_dispatch` (manual / rollback)
 - **Concurrency**: `deploy-production` group — only 1 concurrent deployment, `cancel-in-progress: false`
-- **Job runner**: runs on the same organization self-hosted runner as CI (`runs-on: [self-hosted, Linux, X64]`)
+- **Job runner**: runs on the organization self-hosted runner, unlike CI (`runs-on: [self-hosted, Linux, X64]`)
 - **Target**: a single Ubuntu + Apache + PHP-FPM (`php8.5-fpm`) server (deployed via SSH using appleboy/ssh-action — the deploy target server is separate from this job runner)
 
 ### Rust port build (on the runner, before SSH)

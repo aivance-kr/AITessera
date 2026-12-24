@@ -75,8 +75,8 @@ lands on `main` as-is.
 ### CI runs on GitHub-hosted runners
 
 Both CI jobs (`backend`, `rust`) use `runs-on: ubuntu-latest`, so that fork PR code in this public
-repository does not run on the organization's self-hosted runners — do not move CI jobs back. Only
-CD (the `deploy` job) uses the organization self-hosted runner.
+repository does not run on the organization's self-hosted runners — do not move CI jobs back. CD
+(`deploy.yml`) is GitHub-hosted too and reaches the server through Tailscale.
 
 - **Approving external PRs**: a fork PR can also change `runs-on` in its workflow files. Check for
   `.github/workflows/` changes before approving a run.
@@ -120,7 +120,7 @@ production server. Defined in: `.github/workflows/deploy.yml`.
 
 - **Trigger**: push to `main` + `workflow_dispatch` (manual / rollback)
 - **Concurrency**: `deploy-production` group — only 1 concurrent deployment, `cancel-in-progress: false`
-- **Job runner**: runs on the organization self-hosted runner, unlike CI (`runs-on: [self-hosted, Linux, X64]`)
+- **Job runner**: GitHub-hosted. `build-rust` is pinned to `ubuntu-24.04` because the server runs 24.04 — a binary built against a newer glibc does not start there. `deploy` uses `ubuntu-latest` and joins the tailnet for the length of the job
 - **Target**: a single Ubuntu + Apache + PHP-FPM (`php8.5-fpm`) server (deployed via SSH using appleboy/ssh-action — the deploy target server is separate from this job runner)
 
 ### Rust port build (on the runner, before SSH)
@@ -132,8 +132,7 @@ The production server has **no Rust toolchain (cargo)** and must not need one. T
   `environment`**, because `build.rs`/proc-macros execute repository code during the build.
 - `deploy` — checks the build result first (a failed build fails this job, so the Slack failure
   notification still fires, and the server is untouched), verifies the artifact's sha256, and uploads it
-  with plain `scp` (not `appleboy/scp-action`, a Docker container action that cannot see the runner
-  workspace) to `<DEPLOY_PATH>/rust/target/release/aitessera.new`.
+  with plain `scp` to `<DEPLOY_PATH>/rust/target/release/aitessera.new`.
 
 Both jobs run only for `refs/heads/main`: the server always resets to `origin/main`, so a manual run
 from another ref would ship a binary that does not match the deployed source.
@@ -166,15 +165,18 @@ from another ref would ship a binary that does not match the deployed source.
 
 ### Required GitHub Secrets (`production` environment)
 
-`DEPLOY_HOST` · `DEPLOY_USER` · `DEPLOY_SSH_KEY` · `DEPLOY_PORT` · `DEPLOY_PATH`
+`DEPLOY_USER` · `DEPLOY_SSH_KEY` · `DEPLOY_PATH` · `TS_OAUTH_CLIENT_ID` · `TS_AUDIENCE` · `SSH_TAILNET_HOST` · `SSH_HOST_FINGERPRINT`
 
 - `SLACK_WEBHOOK_URL` (optional) — when set, notifies deploy success/failure via a Slack Incoming
   Webhook. If unset, the notification step is automatically skipped and the deployment itself is
   unaffected.
-- `DEPLOY_SSH_HOST_KEY` (optional) — the server's SSH host public key, one line `<type> <base64>`
-  (verify it on the server, e.g. `cat /etc/ssh/ssh_host_ed25519_key.pub` without the comment). When set,
-  the Rust upload step pins it (`StrictHostKeyChecking=yes`); when unset it falls back to `accept-new`
-  with a warning.
+- The Tailscale trust credential (OpenID Connect, GitHub) is shared by the `aivance-kr` repos: subject
+  `repo:aivance-kr@308968254/*:environment:production`, scope `auth_keys` (write), tag
+  `tag:aicopia-deploy` (server port 22 only). `TS_OAUTH_CLIENT_ID` / `TS_AUDIENCE` come from it.
+- `SSH_TAILNET_HOST` is the server's Tailscale IP. `SSH_HOST_FINGERPRINT` is its ECDSA host key fingerprint
+  (`ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub` on the server). If any of these four is missing, the
+  deploy fails before connecting.
+- The subject carries no branch, so keep the GitHub `production` environment limited to `main`.
 
 ### One-time server preparation
 

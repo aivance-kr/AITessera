@@ -5,6 +5,9 @@
 
 use axum::body::Bytes;
 
+use crate::demo;
+
+const APP_HTML: &str = include_str!("../static/app.html");
 const LANDING_TEMPLATE: &str = include_str!("../static/landing.html");
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -24,13 +27,27 @@ pub struct SitePages {
     pub robots: Bytes,
     pub sitemap: Bytes,
     pub llms: Bytes,
+    /// 회원 사이트(SPA) HTML
+    pub app: Bytes,
 }
 
 impl SitePages {
-    pub fn new(app_base_url: &str) -> Self {
+    pub fn new(app_base_url: &str, demo_mode: bool) -> Self {
         let base = origin(app_base_url);
+        let (landing, app) = if demo_mode {
+            (
+                Bytes::from(demo::landing(&landing(&base))),
+                Bytes::from(demo::app(APP_HTML)),
+            )
+        } else {
+            (
+                Bytes::from(landing(&base)),
+                Bytes::from_static(APP_HTML.as_bytes()),
+            )
+        };
         Self {
-            landing: Bytes::from(landing(&base)),
+            landing,
+            app,
             robots: Bytes::from(robots(&base)),
             sitemap: Bytes::from(sitemap(&base)),
             llms: Bytes::from(llms(&base)),
@@ -129,16 +146,28 @@ mod tests {
 
     #[test]
     fn 소개_페이지에_자리표시자가_남지_않는다() {
-        let pages = SitePages::new("https://tessera.aivance.kr/app/");
+        let pages = SitePages::new("https://tessera.aivance.kr/app/", false);
         let html = std::str::from_utf8(&pages.landing).unwrap();
         assert!(!html.contains("{{"));
         assert!(html.contains(r#"<link rel="canonical" href="https://tessera.aivance.kr/">"#));
         assert!(html.contains(r#"href="/app/login?demo=1""#));
+        // 데모 모드가 꺼져 있으면 회원 사이트는 원본 그대로다
+        assert_eq!(&pages.app[..], APP_HTML.as_bytes());
+    }
+
+    #[test]
+    fn 데모_모드에서만_화면이_바뀐다() {
+        let pages = SitePages::new("https://tessera.aivance.kr/app/", true);
+        let landing = std::str::from_utf8(&pages.landing).unwrap();
+        let app = std::str::from_utf8(&pages.app).unwrap();
+        assert!(!landing.contains("{{"));
+        assert!(!landing.contains("demo=1"));
+        assert!(app.contains("데모 사이트입니다."));
     }
 
     #[test]
     fn 크롤러_파일은_오리진_기준_절대_url_을_쓴다() {
-        let pages = SitePages::new("https://tessera.aivance.kr/app/");
+        let pages = SitePages::new("https://tessera.aivance.kr/app/", false);
         let robots = std::str::from_utf8(&pages.robots).unwrap();
         assert!(robots.ends_with("Sitemap: https://tessera.aivance.kr/sitemap.xml\n"));
         assert!(robots.contains("User-agent: ClaudeBot\nAllow: /\nDisallow: /api/\n"));

@@ -292,6 +292,7 @@ mod tests {
             rate_limit_api: 100,
             app_timezone: chrono_tz::UTC,
             bind_addr: String::new(),
+            demo_mode: false,
         }
     }
 

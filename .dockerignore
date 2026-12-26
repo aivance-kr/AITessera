@@ -1,0 +1,13 @@
+# 데모 이미지는 git archive 로 만들지만, 폴더에서 바로 빌드해도 비밀값과 큰 폴더가 들어가지 않게 한다
+.git
+.env
+.env.*
+!.env.example
+.worktrees
+.claude/worktrees
+graft
+legacy-source
+rust/target
+rust/.env
+var
+vendor

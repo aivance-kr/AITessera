@@ -275,12 +275,12 @@ jobs:
               fi
               mv -f "$rust_bin.new" "$rust_bin"
               echo "  교체 완료: $rust_bin"
-              # Rust 서버를 systemd 서비스로 운영하는 경우에만 재시작한다(없으면 건너뜀).
+              # 서비스가 켜져 있을 때만 재시작한다. 꺼 둔 서비스를 배포가 다시 켜면 닫은 사이트가 열린다.
               #   서버 준비: '<DEPLOY_USER> ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart aitessera-rust'
-              if systemctl cat aitessera-rust.service >/dev/null 2>&1; then
+              if systemctl is-active --quiet aitessera-rust.service; then
                 sudo -n systemctl restart aitessera-rust || echo "⚠️ aitessera-rust 재시작 실패(sudoers NOPASSWD 확인)"
               else
-                echo "  aitessera-rust 서비스 없음 — 재시작 건너뜀"
+                echo "  aitessera-rust 서비스가 꺼져 있거나 없음 — 재시작 건너뜀"
               fi
             else
               echo "ERROR: 업로드했다던 Rust 바이너리($rust_bin.new)가 서버에 없음 — 배포 중단"

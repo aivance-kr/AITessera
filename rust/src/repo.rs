@@ -80,6 +80,14 @@ pub struct TokenRow {
 
 // ───────────────────────────── users ─────────────────────────────
 
+/// 회원 테이블을 읽을 수 있는지만 본다 (데모 준비 확인). 행이 없어도 성공이다
+pub async fn ping_users(db: impl MySqlExecutor<'_>) -> AppResult<()> {
+    sqlx::query("SELECT 1 FROM users LIMIT 1")
+        .fetch_optional(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn find_active_by_email(
     db: impl MySqlExecutor<'_>,
     email: &str,

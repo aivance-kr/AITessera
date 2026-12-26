@@ -1,0 +1,146 @@
+# demo.sh 가 표준입력으로 넘겨 실행한다. 비밀값은 demo.sh 가 환경변수로만 전달하고 여기에는 이름만 둔다.
+name: demo-tessera
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  # no-new-privileges 는 켜지 않는다. 서버의 snap 도커에서는 켜면 컨테이너가 시작하지 못한다(AppArmor 프로필 전환 거부).
+  # 대신 cap_drop ALL 로 두고, 앱 이미지에서 setuid 파일을 없앴다(Dockerfile).
+  # 재부팅 뒤 방화벽 규칙 없이 혼자 살아나지 않게 한다
+  restart: "no"
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  app:
+    <<: *hardening
+    image: aivance-demo/tessera:${DEMO_SHA:?}
+    user: www-data
+    ports: ["127.0.0.1:${DEMO_PORT:?}:8080"]
+    networks: [front, back]
+    # 외부 이름 조회를 막는다. Docker 내장 DNS 는 호스트가 대신 조회해 방화벽을 지나친다
+    dns: [127.0.0.1]
+    depends_on: &app-needs
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      <<: &app-env
+        APP_ENV: production
+        APP_DEBUG: "false"
+        APP_TIMEZONE: UTC
+        APP_BASE_URL: "https://${DEMO_DOMAIN:?}/"
+        # 회원가입·메일 인증·로그 수집을 막고 demo:* 명령을 허용한다
+        DEMO_MODE: "true"
+        DB_HOST: db
+        DB_PORT: "3306"
+        DB_NAME: demo
+        DB_USER: demo
+        DB_PASS: "${DB_PASSWORD:?}"
+        DB_POOL_MAX: "16"
+        REDIS_HOST: redis
+        REDIS_PORT: "6379"
+      RUST_BIND_ADDR: "0.0.0.0:8080"
+      NO_COLOR: "1"
+      # 서명 키는 app.sh 가 아래 메모리 폴더에 새로 만든다
+      JWT_ALGO: RS256
+      JWT_PRIVATE_KEY_PATH: /app/var/keys/jwt_private.pem
+      JWT_PUBLIC_KEY_PATH: /app/var/keys/jwt_public.pem
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+      - /app/var:size=32m,uid=33,gid=33,mode=0700,noexec,nosuid,nodev
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    pids_limit: 100
+
+  # 로그인 기록 처리. 외부로 나갈 일이 없어 back 에만 붙인다
+  worker:
+    <<: *hardening
+    image: aivance-demo/tessera:${DEMO_SHA:?}
+    user: www-data
+    command: ["sh", "/usr/local/bin/demo-worker"]
+    networks: [back]
+    dns: [127.0.0.1]
+    depends_on: *app-needs
+    environment:
+      <<: *app-env
+      # 워커는 토큰을 만들거나 확인하지 않는다. 설정 검사를 통과할 값만 준다
+      JWT_ALGO: HS256
+      JWT_SECRET: worker-does-not-sign-or-verify-tokens
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+      - /app/var:size=32m,uid=33,gid=33,mode=0700,noexec,nosuid,nodev
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 50
+    # 이미지의 확인 명령은 웹 서버용이라 바꾼다. 없애면 docker compose up --wait 가 실패한다
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q '[d]emo-worker' /proc/1/cmdline"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  # 작업 큐 전용. 디스크에 남기지 않아 닫으면 사라진다
+  redis:
+    <<: *hardening
+    image: redis:7.4.12-alpine
+    user: redis
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "48mb", "--maxmemory-policy", "noeviction"]
+    networks: [back]
+    dns: [127.0.0.1]
+    tmpfs:
+      - /data:size=1m,mode=1777,noexec,nosuid,nodev
+    mem_limit: 96m
+    memswap_limit: 96m
+    cpus: 0.5
+    pids_limit: 50
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  db:
+    <<: *hardening
+    image: mysql:8.4
+    user: mysql
+    command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=128M", "--max-connections=40", "--skip-log-bin", "--mysqlx=OFF", "--local-infile=OFF"]
+    networks: [back]
+    dns: [127.0.0.1]
+    environment:
+      MYSQL_DATABASE: demo
+      MYSQL_USER: demo
+      MYSQL_PASSWORD: "${DB_PASSWORD:?}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?}"
+    volumes:
+      - db:/var/lib/mysql
+    tmpfs:
+      - /tmp:size=128m,mode=1777,noexec,nosuid,nodev
+      - /var/run/mysqld:size=1m,uid=999,gid=999,mode=0755,noexec,nosuid,nodev
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 1.0
+    pids_limit: 150
+    healthcheck:
+      # 초기화용 임시 서버는 TCP 를 열지 않으므로 TCP 로 확인해야 준비 완료를 뜻한다
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -udemo demo -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+networks:
+  # 브리지 이름과 서브넷은 demo.sh 방화벽 규칙과 짝이다. 바꾸면 앱→DB 가 막히거나 규칙이 안 걸린다
+  # 리눅스 인터페이스 이름은 15자까지라 back 은 사이트 이름 앞 6자에 b 를 붙인다
+  front:
+    driver_opts: { com.docker.network.bridge.name: br-demo-tessera }
+    ipam: { config: [{ subnet: "${DEMO_NET:?}.0/28" }] }
+  back:
+    internal: true
+    driver_opts: { com.docker.network.bridge.name: br-demo-tesserb }
+    ipam: { config: [{ subnet: "${DEMO_NET:?}.16/28" }] }
+
+volumes:
+  db:

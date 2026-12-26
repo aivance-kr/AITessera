@@ -7,6 +7,7 @@ declare(strict_types=1);
 // phinx 마이그레이션 위임 + 애플리케이션 커맨드(큐 컨슈머 등)를 지원한다.
 
 use App\Console\CreateOperator;
+use App\Console\DemoCommand;
 use App\Console\GenerateDailyLogReport;
 use App\Console\GenerateSecurityReport;
 use App\Console\ProcessLoginAnomaly;
@@ -42,6 +43,7 @@ $usage = static function (): int {
 
     사용 가능한 커맨드:
       migrate     대기 중인 마이그레이션 실행
+      migrate:status 미적용 마이그레이션 확인 (있으면 0 이 아닌 코드로 종료)
       rollback    마지막 마이그레이션 롤백
       seed:run    시더 실행
       mail:work   메일 큐 컨슈머 (큐를 비우고 종료)
@@ -51,6 +53,9 @@ $usage = static function (): int {
       report:security 전일 로그인 이벤트 보안 집계 → AI 보안 리포트 생성 → 메일 큐 적재
       jwt:keygen  RS256 서명용 RSA 키페어 생성 (--force 로 덮어쓰기)
       operator:create 최초 운영자 계정 생성 (--email= --name= --affiliation= --contact= [--company=], 비밀번호는 입력 프롬프트/표준입력)
+      demo:seed   데모 사이트에 가상 회원을 넣는다 (데모 컨테이너 전용)
+      demo:sanitize 데모 사이트를 가상 회원만 남은 상태로 되돌린다 (데모 컨테이너 전용)
+      demo:account issue|revoke 데모 계정 발급·폐기 (데모 컨테이너 전용)
 
     TXT);
 
@@ -184,8 +189,23 @@ $operatorCreate = static function (array $argv): int {
     return 0;
 };
 
+$demo = static function (array $argv): int {
+    try {
+        $command = ContainerFactory::build()->get(DemoCommand::class);
+        assert($command instanceof DemoCommand);
+        fwrite(STDOUT, $command->run($argv[1] ?? '', $argv[2] ?? '') . "\n");
+    } catch (Throwable $e) {
+        fwrite(STDERR, "데모 명령 실패: {$e->getMessage()}\n");
+
+        return 1;
+    }
+
+    return 0;
+};
+
 $exitCode = match ($command) {
     'migrate'          => $runPhinx(['migrate']),
+    'migrate:status'   => $runPhinx(['status']),
     'rollback'         => $runPhinx(['rollback']),
     'seed:run'         => $runPhinx(['seed:run']),
     'mail:work'        => $mailWork(),
@@ -195,6 +215,7 @@ $exitCode = match ($command) {
     'report:security'  => $reportSecurity(),
     'jwt:keygen'       => $jwtKeygen($argv),
     'operator:create'  => $operatorCreate($argv),
+    'demo:seed', 'demo:sanitize', 'demo:account' => $demo($argv),
     'list', '--help', '-h' => $usage(),
     default            => (static function (string $c): int {
         fwrite(STDERR, "알 수 없는 커맨드: {$c}\n실행 가능한 커맨드는 `php bin/console list` 로 확인하세요.\n");

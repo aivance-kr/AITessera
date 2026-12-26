@@ -51,6 +51,8 @@ final readonly class Config
         // 비밀번호 해시 동시 실행 한도(서버당)와 슬롯 대기 시간(ms). 대기 초과 시 503 SERVER_BUSY.
         public int $hashMaxConcurrency = 8,
         public int $hashWaitMs = 2000,
+        // 닫힌 테스트 사이트를 컨테이너로 잠깐 열 때만 켠다. 켜야 demo:* 명령이 동작한다.
+        public bool $demoMode = false,
     ) {
     }
 
@@ -112,6 +114,7 @@ final readonly class Config
             anomalyAlertCooldown: self::int('ANOMALY_ALERT_COOLDOWN', 1800),
             hashMaxConcurrency: max(1, self::int('HASH_MAX_CONCURRENCY', 8)),
             hashWaitMs: max(0, self::int('HASH_WAIT_MS', 2000)),
+            demoMode: self::bool('DEMO_MODE', false),
         );
     }
 

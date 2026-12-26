@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Domain\JwtAlgorithm;
 use App\Middleware\RateLimitMiddleware;
+use App\Repository\DemoRepository;
+use App\Repository\DemoRepositoryInterface;
 use App\Repository\EmailVerificationRepository;
 use App\Repository\EmailVerificationRepositoryInterface;
 use App\Repository\LoginEventRepository;
@@ -84,6 +86,7 @@ return [
     EmailVerificationRepositoryInterface::class => autowire(EmailVerificationRepository::class),
     LogRepositoryInterface::class => autowire(LogRepository::class),
     LoginEventRepositoryInterface::class => autowire(LoginEventRepository::class),
+    DemoRepositoryInterface::class => autowire(DemoRepository::class),
 
     // 큐 — 테스트는 인메모리(무-Redis), 그 외 Redis 리스트
     QueueInterface::class => factory(static function (Config $config, RedisClient $redis): QueueInterface {

@@ -4,6 +4,7 @@
 //! 웹서버 프록시 대상만 바꿔 교체할 수 있다.
 
 mod config;
+mod demo;
 mod domain;
 mod error;
 mod http;
@@ -93,7 +94,7 @@ async fn main() -> anyhow::Result<()> {
 
     let jwt = jwt::JwtService::new(&config)?;
     let bind = config.bind_addr.clone();
-    let site = site::SitePages::new(&config.app_base_url);
+    let site = site::SitePages::new(&config.app_base_url, config.demo_mode);
     let state = Arc::new(AppState {
         site,
         config,

@@ -18,6 +18,7 @@ use axum::{Extension, Router};
 use serde_json::{json, Map, Value};
 use tower_http::catch_panic::CatchPanicLayer;
 
+use crate::demo;
 use crate::domain::{
     Affiliation, CreateOperatorRequest, LogRequest, LoginRequest, RegisterRequest, UpdateMeRequest,
     UpdateUserRequest, UserListQuery, UserRole,
@@ -30,7 +31,6 @@ use crate::service::{self, LoginContext, TokenPair};
 use crate::state::SharedState;
 
 const OPENAPI_JSON: &str = include_str!("../static/openapi.json");
-const APP_HTML: &str = include_str!("../static/app.html");
 
 /// 고정 응답 본문 — 요청마다 직렬화하지 않고 정적 바이트를 그대로 보낸다
 const HEALTH_BODY: &[u8] =
@@ -63,7 +63,36 @@ const SENSITIVE_ROUTES: [(&str, &str); 5] = [
 ];
 
 pub fn router(state: SharedState) -> Router {
-    Router::new()
+    let demo_mode = state.config.demo_mode;
+    // 데모에서는 핸들러 자체를 바꿔, 경로 표기를 달리해도 원래 기능에 닿지 않게 한다
+    let (register, verify, resend, logs) = if demo_mode {
+        (
+            post(demo_blocked),
+            post(demo_blocked),
+            post(demo_blocked),
+            post(demo_blocked),
+        )
+    } else {
+        (
+            post(user_register),
+            post(user_verify),
+            post(user_resend),
+            post(log_store),
+        )
+    };
+    let mut routes = Router::new();
+    if demo_mode {
+        routes = routes.route(demo::READY_PATH, get(demo_ready));
+        for asset in &demo::ASSETS {
+            routes = routes.route(
+                asset.path,
+                get(move || async move {
+                    raw_response(asset.body, asset.content_type, "public, max-age=3600")
+                }),
+            );
+        }
+    }
+    routes
         .route("/health", get(health))
         .route("/", get(landing))
         .route("/robots.txt", get(robots_txt))
@@ -77,11 +106,11 @@ pub fn router(state: SharedState) -> Router {
         .route("/api/v1/jwks.json", get(jwks))
         .route("/api/v1/tokens", post(token_issue).delete(token_revoke))
         .route("/api/v1/tokens/refresh", post(token_refresh))
-        .route("/api/v1/users", post(user_register).get(admin_index))
-        .route("/api/v1/users/verify", post(user_verify))
-        .route("/api/v1/users/verify/resend", post(user_resend))
+        .route("/api/v1/users", register.get(admin_index))
+        .route("/api/v1/users/verify", verify)
+        .route("/api/v1/users/verify/resend", resend)
         .route("/api/v1/users/{id}", get(admin_show).patch(admin_update))
-        .route("/api/v1/logs", post(log_store))
+        .route("/api/v1/logs", logs)
         .route(
             "/api/v1/me",
             get(me_show).patch(me_update).delete(me_destroy),
@@ -141,7 +170,11 @@ async fn cors(req: Request, next: Next) -> Response {
 async fn rate_limit(State(state): State<SharedState>, req: Request, next: Next) -> Response {
     // 경로·메서드는 빌려서 비교만 한다 (요청마다 String 복사 없음)
     let path = req.uri().path();
-    if path == "/health" || (req.method() == Method::GET && is_static_page(path)) {
+    let demo_mode = state.config.demo_mode;
+    if path == "/health"
+        || (req.method() == Method::GET
+            && (is_static_page(path) || (demo_mode && demo::is_asset(path))))
+    {
         return next.run(req).await;
     }
     let method = req.method().as_str();
@@ -153,7 +186,7 @@ async fn rate_limit(State(state): State<SharedState>, req: Request, next: Next) 
     } else {
         ("api", state.config.rate_limit_api)
     };
-    let ip = client_ip(&req);
+    let ip = client_ip(&req, demo_mode);
     match state.limiter.consume(id, ip, limit).await {
         Ok(None) => next.run(req).await,
         Ok(Some(retry_after)) => {
@@ -178,7 +211,9 @@ async fn jwt_auth(State(state): State<SharedState>, mut req: Request, next: Next
     if PUBLIC_ROUTES
         .iter()
         .any(|(m, p)| *m == method && *p == path)
-        || (method == "GET" && is_static_page(path))
+        || (method == "GET"
+            && (is_static_page(path)
+                || (state.config.demo_mode && (path == demo::READY_PATH || demo::is_asset(path)))))
     {
         return next.run(req).await;
     }
@@ -231,12 +266,20 @@ const X_FORWARDED_FOR: &str = "x-forwarded-for";
 
 /// 레이트 리밋 키·로그인 이벤트에 쓰는 클라이언트 IP.
 /// 문자열로 바꾸지 않고 `IpAddr` 그대로 넘긴다 — 키 조립 시 한 번만 포맷된다.
-fn client_ip(req: &Request) -> IpAddr {
+fn client_ip(req: &Request, demo_mode: bool) -> IpAddr {
     let peer = req
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|ConnectInfo(addr)| addr.ip());
-    resolve_client_ip(peer, req.headers())
+    visitor_ip(demo_mode, peer, req.headers())
+}
+
+/// 데모에서는 소켓 상대가 항상 컨테이너 게이트웨이라, 데모 프록시가 넘긴 값을 먼저 본다
+fn visitor_ip(demo_mode: bool, peer: Option<IpAddr>, headers: &HeaderMap) -> IpAddr {
+    demo_mode
+        .then(|| demo::client_ip(headers))
+        .flatten()
+        .unwrap_or_else(|| resolve_client_ip(peer, headers))
 }
 
 /// 운영에서는 같은 서버의 Apache(mod_proxy)가 앞에 있어 소켓 상대가 항상 루프백이다.
@@ -364,6 +407,17 @@ async fn health() -> Response {
     json_bytes(Bytes::from_static(HEALTH_BODY), StatusCode::OK)
 }
 
+/// 데모에서 막은 기능 — 요청 본문을 읽지 않고 거절한다
+async fn demo_blocked() -> Response {
+    AppError::Forbidden(demo::BLOCKED_MESSAGE.into()).into_response()
+}
+
+/// 데모 준비 확인 — 회원 테이블을 실제로 읽는다
+async fn demo_ready(State(state): State<SharedState>) -> AppResult<Response> {
+    crate::repo::ping_users(&state.db).await?;
+    Ok(ok(&json!({ "status": "ok" })))
+}
+
 fn raw_response(
     body: impl Into<Body>,
     content_type: &'static str,
@@ -386,8 +440,12 @@ async fn docs_spec() -> Response {
 /// 회원 사이트(SPA) — `/app` 아래 모든 경로가 같은 HTML 을 받고, 화면 전환은 브라우저에서
 /// History API 로 처리한다. 인증 메일 링크(`APP_BASE_URL/verify-email?token=…`)도 이 경로로 열린다.
 /// 같은 오리진의 `/api/v1/*` 를 호출하므로 CORS 와 무관하다.
-async fn web_app() -> Response {
-    let mut res = raw_response(APP_HTML, "text/html; charset=utf-8", "no-store");
+async fn web_app(State(state): State<SharedState>) -> Response {
+    let mut res = raw_response(
+        state.site.app.clone(),
+        "text/html; charset=utf-8",
+        "no-store",
+    );
     let h = res.headers_mut();
     for (k, v) in [
         ("x-robots-tag", "noindex, nofollow"),
@@ -463,7 +521,7 @@ async fn token_issue(
 ) -> AppResult<Response> {
     let dto = LoginRequest::from_input(&input)?;
     let ctx = LoginContext {
-        ip: resolve_client_ip(Some(addr.ip()), &headers).to_string(),
+        ip: visitor_ip(state.config.demo_mode, Some(addr.ip()), &headers).to_string(),
         user_agent: header_line(&headers, header::USER_AGENT).into_owned(),
     };
     let pair = service::login(&state, dto, ctx).await?;
@@ -806,5 +864,140 @@ mod tests {
             resolve_client_ip(None, &headers),
             IpAddr::V4(Ipv4Addr::UNSPECIFIED)
         );
+    }
+
+    // ── 데모 모드 ──
+
+    /// DB·Redis 없이 라우터만 띄운다. DB 연결은 지연되므로 DB 를 읽는 요청만 500 이 된다.
+    fn test_router(demo_mode: bool) -> Router {
+        let config = crate::config::Config {
+            app_env: "testing".into(),
+            app_debug: false,
+            app_base_url: "http://localhost/app/".into(),
+            db_host: "127.0.0.1".into(),
+            db_port: 1,
+            db_name: "none".into(),
+            db_user: "none".into(),
+            db_pass: String::new(),
+            db_pool_max: 1,
+            redis_host: String::new(),
+            redis_port: 0,
+            jwt_secret: "test-only-secret-0123456789abcdef0123".into(),
+            jwt_algo: crate::config::JwtAlgorithm::Hs256,
+            jwt_private_key_path: Default::default(),
+            jwt_public_key_path: Default::default(),
+            jwt_private_key_passphrase: String::new(),
+            jwt_access_ttl: 900,
+            jwt_refresh_ttl: 3600,
+            email_verify_ttl: 3600,
+            rate_limit_auth: 2,
+            rate_limit_api: 100,
+            app_timezone: chrono_tz::UTC,
+            bind_addr: String::new(),
+            demo_mode,
+        };
+        let connect = sqlx::mysql::MySqlConnectOptions::new()
+            .host(&config.db_host)
+            .port(config.db_port);
+        let db = sqlx::mysql::MySqlPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(200))
+            .connect_lazy_with(connect);
+        router(std::sync::Arc::new(crate::state::AppState {
+            site: crate::site::SitePages::new(&config.app_base_url, demo_mode),
+            jwt: crate::jwt::JwtService::new(&config).unwrap(),
+            config,
+            db,
+            queue: crate::infra::Queue::Memory(Default::default()),
+            limiter: crate::infra::RateLimiter::Memory(Default::default()),
+        }))
+    }
+
+    async fn call(app: &Router, method: &str, path: &str, visitor: &str) -> StatusCode {
+        use tower::ServiceExt;
+        let mut req = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("x-demo-client-ip", visitor)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from("{}"))
+            .unwrap();
+        req.extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from(([172, 18, 0, 1], 40000))));
+        app.clone().oneshot(req).await.unwrap().status()
+    }
+
+    const DEMO_BLOCKED: [&str; 4] = [
+        "/api/v1/users",
+        "/api/v1/users/verify",
+        "/api/v1/users/verify/resend",
+        "/api/v1/logs",
+    ];
+
+    #[tokio::test]
+    async fn 데모에서는_가입과_로그_수집이_403_이다() {
+        for path in DEMO_BLOCKED {
+            // 레이트 리밋(2회)에 걸리지 않게 경로마다 새 라우터를 쓴다
+            let status = call(&test_router(true), "POST", path, "203.0.113.1").await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn 데모가_아니면_막지_않고_데모_주소도_없다() {
+        for path in DEMO_BLOCKED {
+            let status = call(&test_router(false), "POST", path, "203.0.113.1").await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{path}");
+        }
+        let app = test_router(false);
+        for path in [demo::READY_PATH, "/favicon.ico", "/logo.svg"] {
+            let status = call(&app, "GET", path, "203.0.113.1").await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn 데모에서도_api_문서와_아이콘은_열려_있다() {
+        let app = test_router(true);
+        for path in ["/api/docs", "/api/v1/openapi.json", "/health", "/app/login"] {
+            assert_eq!(call(&app, "GET", path, "203.0.113.1").await, StatusCode::OK);
+        }
+        for asset in &demo::ASSETS {
+            let status = call(&app, "GET", asset.path, "203.0.113.1").await;
+            assert_eq!(status, StatusCode::OK, "{}", asset.path);
+        }
+    }
+
+    #[tokio::test]
+    async fn 준비_확인은_db_가_없으면_실패한다() {
+        let app = test_router(true);
+        assert_eq!(
+            call(&app, "GET", "/health", "203.0.113.1").await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            call(&app, "GET", demo::READY_PATH, "203.0.113.1").await,
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+
+    #[tokio::test]
+    async fn 데모에서만_방문자_ip_별로_요청을_센다() {
+        for (demo_mode, other_visitor) in [
+            (true, StatusCode::UNPROCESSABLE_ENTITY),
+            (false, StatusCode::TOO_MANY_REQUESTS),
+        ] {
+            let app = test_router(demo_mode);
+            for _ in 0..2 {
+                call(&app, "POST", "/api/v1/tokens", "203.0.113.1").await;
+            }
+            assert_eq!(
+                call(&app, "POST", "/api/v1/tokens", "203.0.113.1").await,
+                StatusCode::TOO_MANY_REQUESTS
+            );
+            assert_eq!(
+                call(&app, "POST", "/api/v1/tokens", "203.0.113.2").await,
+                other_visitor
+            );
+        }
     }
 }

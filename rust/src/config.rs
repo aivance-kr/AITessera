@@ -52,6 +52,8 @@ pub struct Config {
     /// PHP `date.timezone` 과 동일해야 DB DATETIME 문자열이 일치한다 (기본 UTC)
     pub app_timezone: Tz,
     pub bind_addr: String,
+    /// 닫힌 테스트 사이트를 잠깐 열 때만 켠다 (`demo.rs`). 운영에서는 꺼 둔다
+    pub demo_mode: bool,
 }
 
 impl Config {
@@ -129,6 +131,7 @@ impl Config {
             rate_limit_api: env_int("RATE_LIMIT_API", 120),
             app_timezone,
             bind_addr: env_str("RUST_BIND_ADDR", "127.0.0.1:8306"),
+            demo_mode: env_bool("DEMO_MODE", false),
         })
     }
 
